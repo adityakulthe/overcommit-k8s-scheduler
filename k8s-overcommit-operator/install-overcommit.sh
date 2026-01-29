@@ -13,7 +13,12 @@ else
     echo "cert-manager already installed"
 fi
 
-cd ~/Desktop/overcommit-k8s-scheduler/k8s-overcommit-operator
+# Auto-find the k8s-overcommit-operator directory
+SCRIPT_DIR=$(dirname "$(readlink -f "$0")")
+cd "$SCRIPT_DIR" || {
+    echo "Error: Could not locate k8s-overcommit-operator directory"
+    exit 1
+}
 
 echo "Installing operator..."
 kubectl apply -f config/crd/bases/ 2>/dev/null | grep -i created || echo "CRDs ready"
