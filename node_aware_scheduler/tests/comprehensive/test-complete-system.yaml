@@ -1,0 +1,129 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: high-overcommit-perf
+  labels:
+    inditex.com/overcommit-class: high
+    scheduler.priority: performance
+spec:
+  schedulerName: cmio-scheduler
+  containers:
+  - name: stress
+    image: polinux/stress
+    resources:
+      requests:
+        cpu: "1000m"
+        memory: "512Mi"
+      limits:
+        cpu: "2000m"
+        memory: "1Gi"
+    command: ["stress"]
+    args: ["--cpu", "2", "--timeout", "3600s"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: high-overcommit-eff
+  labels:
+    inditex.com/overcommit-class: high
+    scheduler.priority: efficiency
+spec:
+  schedulerName: cmio-scheduler
+  containers:
+  - name: stress
+    image: polinux/stress
+    resources:
+      requests:
+        cpu: "1000m"
+        memory: "512Mi"
+      limits:
+        cpu: "2000m"
+        memory: "1Gi"
+    command: ["stress"]
+    args: ["--cpu", "2", "--timeout", "3600s"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: medium-overcommit-perf
+  labels:
+    inditex.com/overcommit-class: medium
+    scheduler.priority: performance
+spec:
+  schedulerName: cmio-scheduler
+  containers:
+  - name: stress
+    image: polinux/stress
+    resources:
+      requests:
+        cpu: "800m"
+        memory: "512Mi"
+      limits:
+        cpu: "1600m"
+        memory: "1Gi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: medium-overcommit-eff
+  labels:
+    inditex.com/overcommit-class: medium
+    scheduler.priority: efficiency
+spec:
+  schedulerName: cmio-scheduler
+  containers:
+  - name: stress
+    image: polinux/stress
+    resources:
+      requests:
+        cpu: "800m"
+        memory: "512Mi"
+      limits:
+        cpu: "1600m"
+        memory: "1Gi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: default-class-perf
+  labels:
+    scheduler.priority: performance
+spec:
+  schedulerName: cmio-scheduler
+  containers:
+  - name: stress
+    image: polinux/stress
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "512Mi"
+      limits:
+        cpu: "1000m"
+        memory: "1Gi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: default-class-eff
+  labels:
+    scheduler.priority: efficiency
+spec:
+  schedulerName: cmio-scheduler
+  containers:
+  - name: stress
+    image: polinux/stress
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "512Mi"
+      limits:
+        cpu: "1000m"
+        memory: "1Gi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s"]

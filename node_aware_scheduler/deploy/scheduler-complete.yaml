@@ -1,0 +1,92 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cmio-scheduler
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cmio-scheduler-as-kube-scheduler
+subjects:
+- kind: ServiceAccount
+  name: cmio-scheduler
+  namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:kube-scheduler
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cmio-scheduler-as-volume-scheduler
+subjects:
+- kind: ServiceAccount
+  name: cmio-scheduler
+  namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:volume-scheduler
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cmio-scheduler-config
+  namespace: kube-system
+data:
+  scheduler-config.yaml: |
+    apiVersion: kubescheduler.config.k8s.io/v1
+    kind: KubeSchedulerConfiguration
+    leaderElection:
+      leaderElect: false
+    profiles:
+    - schedulerName: cmio-scheduler
+      plugins:
+        score:
+          enabled:
+          - name: Overcommit
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cmio-scheduler
+  namespace: kube-system
+  labels:
+    component: cmio-scheduler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      component: cmio-scheduler
+  template:
+    metadata:
+      labels:
+        component: cmio-scheduler
+    spec:
+      serviceAccountName: cmio-scheduler
+      containers:
+      - name: scheduler
+        image: node-aware-scheduler:v1.0
+        imagePullPolicy: Always
+        command:
+        - /cmio-scheduler
+        - --config=/etc/kubernetes/scheduler-config.yaml
+        - --v=5
+        volumeMounts:
+        - name: config
+          mountPath: /etc/kubernetes
+          readOnly: true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+      volumes:
+      - name: config
+        configMap:
+          name: cmio-scheduler-config

@@ -1,0 +1,28 @@
+---
+apiVersion: overcommit.inditex.dev/v1alphav1
+kind: OvercommitClass
+metadata:
+  name: high
+spec:
+  cpuOvercommit: 0.3
+  memoryOvercommit: 0.7
+  excludedNamespaces: ".*(^(kube-system|cert-manager|prometheus).*).*"
+  isDefault: false
+  labels:
+    workload-type: batch-io
+  annotations:
+    description: "Aggressive overcommit for I/O batch jobs"
+---
+apiVersion: overcommit.inditex.dev/v1alphav1
+kind: OvercommitClass
+metadata:
+  name: medium
+spec:
+  cpuOvercommit: 0.5
+  memoryOvercommit: 0.8
+  excludedNamespaces: ".*(^(kube-system|cert-manager|prometheus).*).*"
+  isDefault: true
+  labels:
+    workload-type: general
+  annotations:
+    description: "Balanced overcommit (default)"

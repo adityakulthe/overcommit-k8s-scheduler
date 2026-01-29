@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-overcommit
+  labels:
+    scheduler.priority: performance
+spec:
+  schedulerName: cmio-scheduler
+  containers:
+  - name: nginx
+    image: nginx:alpine
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "256Mi"

@@ -1,0 +1,6 @@
+apiVersion: overcommit.inditex.dev/v1alphav1
+kind: Overcommit
+metadata:
+  name: cluster
+spec:
+  overcommitLabel: inditex.com/overcommit-class

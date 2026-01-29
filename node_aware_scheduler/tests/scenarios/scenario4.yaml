@@ -1,0 +1,21 @@
+---
+# SCENARIO 4: Conservative overcommit + Performance mode
+# Expected: multinode-m03 (26% util, best headroom)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scenario4-low-perf
+  labels:
+    inditex.com/overcommit-class: low
+    scheduler.priority: performance
+    scenario: "scenario4"
+spec:
+  schedulerName: cmio-scheduler
+  restartPolicy: Never
+  containers:
+  - name: workload
+    image: nginx:alpine
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 512Mi

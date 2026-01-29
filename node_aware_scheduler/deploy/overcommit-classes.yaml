@@ -1,0 +1,30 @@
+---
+apiVersion: overcommit.inditex.dev/v1alphav1
+kind: OvercommitClass
+metadata:
+  name: high
+spec:
+  cpuOvercommit: 0.3
+  memoryOvercommit: 0.7
+  excludedNamespaces: ".*(^(openshift|k8s-overcommit|kube).*).*"
+  isDefault: false
+---
+apiVersion: overcommit.inditex.dev/v1alphav1
+kind: OvercommitClass
+metadata:
+  name: medium
+spec:
+  cpuOvercommit: 0.5
+  memoryOvercommit: 0.8
+  excludedNamespaces: ".*(^(openshift|k8s-overcommit|kube).*).*"
+  isDefault: true
+---
+apiVersion: overcommit.inditex.dev/v1alphav1
+kind: OvercommitClass
+metadata:
+  name: low
+spec:
+  cpuOvercommit: 0.8
+  memoryOvercommit: 0.9
+  excludedNamespaces: ".*(^(openshift|k8s-overcommit|kube).*).*"
+  isDefault: false
