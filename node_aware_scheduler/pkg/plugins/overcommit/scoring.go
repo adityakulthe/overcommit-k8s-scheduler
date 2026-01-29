@@ -19,8 +19,8 @@ const (
 	HighRiskThreshold    = 5.0
 	ExtremeRiskThreshold = 8.0
 
-	// NEW: L0 Hypervisor thresholds
-	L0HypervisorCPUThreshold = 80.0 // Penalty if L0 host > 80% CPU
+	// L0 Hypervisor thresholds for IBM Z
+	L0HypervisorCPUThreshold = 80.0 // Penalty if L0 host (t42lp41) > 80% CPU
 	L0ThrottlingPenalty      = 40.0 // Base penalty for throttled hosts
 )
 
@@ -30,14 +30,16 @@ type NodeMetrics struct {
 	AllocatableCPU  float64
 	RequestedCPU    float64
 	PodCount        float64
-	L0HypervisorCPU float64 // NEW
+	L0HypervisorCPU float64 // t42lp41 CPU for zVM nodes
 }
 
 // calculateCombinedConfiguration merges pod and node config
 func calculateCombinedConfiguration(podConfig, nodeConfig OvercommitConfig) OvercommitConfig {
 	podRisk := 1.0 / podConfig.PodCPURatio
 	nodeRisk := 1.0
-	if nodeConfig.NodeType == NodeTypeKVM {
+
+	// Apply node risk for virtualized nodes (KVM or zVM)
+	if isVirtualizedNode(nodeConfig.NodeType) {
 		nodeRisk = nodeConfig.NodeOvercommitRatio
 	}
 
@@ -49,21 +51,27 @@ func calculateCombinedConfiguration(podConfig, nodeConfig OvercommitConfig) Over
 		NodeType:            nodeConfig.NodeType,
 		NodeOvercommitRatio: nodeConfig.NodeOvercommitRatio,
 		CombinedRisk:        podRisk * nodeRisk,
-		L0HypervisorHost:    nodeConfig.L0HypervisorHost, // NEW
+		L0HypervisorHost:    nodeConfig.L0HypervisorHost,
 	}
 }
 
 // calculateEffectiveCapacity adjusts node capacity based on overcommit
+// For zVM nodes: reduces capacity in performance mode to account for LPAR contention
 func calculateEffectiveCapacity(allocatableCPU float64, config OvercommitConfig) float64 {
 	capacity := allocatableCPU
 
+	// Apply penalty for virtualized nodes (KVM or zVM) in performance mode
+	isVirtualized := isVirtualizedNode(config.NodeType)
+
 	if config.SchedulingMode == ModePerformance &&
-		config.NodeType == NodeTypeKVM &&
+		isVirtualized &&
 		config.NodeOvercommitRatio > 1.0 {
+		// Reduce effective capacity by overcommit ratio
 		capacity /= config.NodeOvercommitRatio
 	}
 
-	if config.NodeType == NodeTypeKVM && config.PodCPURatio < 0.5 {
+	// Additional penalty for low pod CPU ratios on virtualized nodes
+	if isVirtualized && config.PodCPURatio < 0.5 {
 		capacity /= 1.0 + (0.5 - config.PodCPURatio)
 	}
 
@@ -71,6 +79,10 @@ func calculateEffectiveCapacity(allocatableCPU float64, config OvercommitConfig)
 }
 
 // calculatePerformanceScore calculates score for performance mode
+// Higher scores for nodes with:
+// - More free CPU headroom
+// - Lower CPU utilization
+// - Fewer pods
 func calculatePerformanceScore(metrics NodeMetrics, effectiveCapacity float64) float64 {
 	freeCPU := math.Max(0, effectiveCapacity-metrics.RequestedCPU)
 	headroomScore := (freeCPU / effectiveCapacity) * 100.0
@@ -83,6 +95,9 @@ func calculatePerformanceScore(metrics NodeMetrics, effectiveCapacity float64) f
 }
 
 // calculateCostEfficiencyScore calculates score for cost-efficiency mode
+// Higher scores for nodes with:
+// - Higher packing density (more pods)
+// - Avoiding hot nodes (>85% CPU)
 func calculateCostEfficiencyScore(metrics NodeMetrics, effectiveCapacity float64) float64 {
 	packingScore := math.Min(100.0, (metrics.RequestedCPU/effectiveCapacity)*100.0)
 	hotPenalty := 0.0
@@ -94,18 +109,21 @@ func calculateCostEfficiencyScore(metrics NodeMetrics, effectiveCapacity float64
 	return math.Max(0, (CostEfficiencyPackingWeight*packingScore)-(CostEfficiencyHotPenaltyWeight*hotPenalty))
 }
 
-// applyRiskPenalties applies penalties based on combined risk
+// applyRiskPenalties applies penalties based on combined pod + node risk
 func applyRiskPenalties(score float64, config OvercommitConfig) float64 {
+	// Extreme risk penalty (risk > 8.0)
 	if config.CombinedRisk > ExtremeRiskThreshold {
 		score -= (config.CombinedRisk - ExtremeRiskThreshold) * 20.0
 	}
 
+	// High risk penalty for virtualized nodes in performance mode (risk > 5.0)
 	if config.CombinedRisk > HighRiskThreshold &&
-		config.NodeType == NodeTypeKVM &&
+		isVirtualizedNode(config.NodeType) &&
 		config.SchedulingMode == ModePerformance {
 		score -= (config.CombinedRisk - HighRiskThreshold) * 10.0
 	}
 
+	// Medium risk penalty in performance mode (risk > 3.0)
 	if config.CombinedRisk > 3.0 && config.SchedulingMode == ModePerformance {
 		score -= (config.CombinedRisk - 3.0) * 5.0
 	}
@@ -113,14 +131,16 @@ func applyRiskPenalties(score float64, config OvercommitConfig) float64 {
 	return score
 }
 
-// NEW: applyL0ThrottlingPenalty applies penalties when L0 hypervisor is saturated
+// applyL0ThrottlingPenalty applies penalties when L0 hypervisor is saturated
+// For IBM Z zVM: penalizes if LPAR t42lp41 CPU is high
 func applyL0ThrottlingPenalty(score float64, metrics NodeMetrics, config OvercommitConfig) float64 {
-	// Only apply to KVM nodes with L0 host configured
-	if config.NodeType != NodeTypeKVM || config.L0HypervisorHost == "" {
+	// Only apply to virtualized nodes (KVM or zVM) with L0 host configured
+	if !isVirtualizedNode(config.NodeType) || config.L0HypervisorHost == "" {
 		return score
 	}
 
-	// If L0 hypervisor CPU is above threshold, apply penalty
+	// If L0 hypervisor CPU is above threshold, apply aggressive penalty
+	// Example: t42lp41 at 90% CPU → 20% penalty (2x the 10% excess)
 	if metrics.L0HypervisorCPU > L0HypervisorCPUThreshold {
 		excessCPU := metrics.L0HypervisorCPU - L0HypervisorCPUThreshold
 		// Aggressive penalty: 2x the excess percentage

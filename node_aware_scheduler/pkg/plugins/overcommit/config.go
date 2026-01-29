@@ -24,11 +24,12 @@ const (
 	OvercommitClassLabelKey  = "inditex.com/overcommit-class"
 	NodeTypeLabelKey         = "node.type"
 	OvercommitRatioLabelKey  = "overcommit.cpu.ratio"
-	L0HypervisorHostLabelKey = "l0-hypervisor-host" // NEW
+	L0HypervisorHostLabelKey = "l0-hypervisor-host"
 
 	// Node types
 	NodeTypeBaremetal = "baremetal"
 	NodeTypeKVM       = "kvm"
+	NodeTypeZVM       = "zvm" // IBM z/VM hypervisor
 
 	// Defaults
 	DefaultNodeType        = NodeTypeBaremetal
@@ -62,7 +63,7 @@ type OvercommitConfig struct {
 	PodMemoryRatio      float64
 	NodeOvercommitRatio float64
 	CombinedRisk        float64
-	L0HypervisorHost    string // NEW
+	L0HypervisorHost    string
 }
 
 // classCache manages CRD class definitions with TTL
@@ -206,8 +207,9 @@ func detectNodeConfiguration(node *v1.Node) OvercommitConfig {
 		return config
 	}
 
+	// Support baremetal, KVM, and zVM node types
 	if nodeType, exists := node.Labels[NodeTypeLabelKey]; exists {
-		if nodeType == NodeTypeBaremetal || nodeType == NodeTypeKVM {
+		if nodeType == NodeTypeBaremetal || nodeType == NodeTypeKVM || nodeType == NodeTypeZVM {
 			config.NodeType = nodeType
 		}
 	}
@@ -218,10 +220,15 @@ func detectNodeConfiguration(node *v1.Node) OvercommitConfig {
 		}
 	}
 
-	// NEW: Extract L0 hypervisor host
+	// Extract L0 hypervisor host (for KVM or zVM nodes)
 	if l0Host, exists := node.Labels[L0HypervisorHostLabelKey]; exists {
 		config.L0HypervisorHost = l0Host
 	}
 
 	return config
+}
+
+// isVirtualizedNode checks if node is running under a hypervisor
+func isVirtualizedNode(nodeType string) bool {
+	return nodeType == NodeTypeKVM || nodeType == NodeTypeZVM
 }
