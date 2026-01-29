@@ -1,4 +1,4 @@
-module cmio-scheduler
+module node-aware-scheduler
 
 go 1.18
 
@@ -61,7 +61,6 @@ require (
 	k8s.io/apimachinery v0.35.0
 	k8s.io/client-go v1.5.2
 	k8s.io/component-base v0.25.3
-	k8s.io/klog v1.0.0
 	k8s.io/kubernetes v1.25.3
 )
 

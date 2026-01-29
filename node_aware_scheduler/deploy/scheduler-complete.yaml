@@ -2,16 +2,16 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: cmio-scheduler
+  name: node-aware-scheduler
   namespace: kube-system
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: cmio-scheduler-as-kube-scheduler
+  name: node-aware-scheduler-as-kube-scheduler
 subjects:
 - kind: ServiceAccount
-  name: cmio-scheduler
+  name: node-aware-scheduler
   namespace: kube-system
 roleRef:
   kind: ClusterRole
@@ -21,10 +21,10 @@ roleRef:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: cmio-scheduler-as-volume-scheduler
+  name: node-aware-scheduler-as-volume-scheduler
 subjects:
 - kind: ServiceAccount
-  name: cmio-scheduler
+  name: node-aware-scheduler
   namespace: kube-system
 roleRef:
   kind: ClusterRole
@@ -34,7 +34,7 @@ roleRef:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: cmio-scheduler-config
+  name: node-aware-scheduler-config
   namespace: kube-system
 data:
   scheduler-config.yaml: |
@@ -43,7 +43,7 @@ data:
     leaderElection:
       leaderElect: false
     profiles:
-    - schedulerName: cmio-scheduler
+    - schedulerName: node-aware-scheduler
       plugins:
         score:
           enabled:
@@ -52,27 +52,27 @@ data:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: cmio-scheduler
+  name: node-aware-scheduler
   namespace: kube-system
   labels:
-    component: cmio-scheduler
+    component: node-aware-scheduler
 spec:
   replicas: 1
   selector:
     matchLabels:
-      component: cmio-scheduler
+      component: node-aware-scheduler
   template:
     metadata:
       labels:
-        component: cmio-scheduler
+        component: node-aware-scheduler
     spec:
-      serviceAccountName: cmio-scheduler
+      serviceAccountName: node-aware-scheduler
       containers:
       - name: scheduler
-        image: node-aware-scheduler:v1.0
+        image: adityakulthe23/node-aware-scheduler:0.0.2
         imagePullPolicy: Always
         command:
-        - /cmio-scheduler
+        - /usr/local/bin/node-aware-scheduler
         - --config=/etc/kubernetes/scheduler-config.yaml
         - --v=5
         volumeMounts:
@@ -89,4 +89,4 @@ spec:
       volumes:
       - name: config
         configMap:
-          name: cmio-scheduler-config
+          name: node-aware-scheduler-config
