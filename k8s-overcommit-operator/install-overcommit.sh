@@ -1,37 +1,36 @@
 #!/bin/bash
 set -e
 
-echo "Installing K8S Overcommit Operator (s390x Custom Build)"
-echo "========================================================="
+echo "Installing K8S Overcommit Operator"
+echo "==================================="
 
-# Step 1: Check if images are loaded on worker nodes
-echo "Checking if images are loaded on worker nodes..."
-IMAGES_READY=true
+# Step 1: Check if s390x images are loaded on worker nodes
+echo "Checking s390x image distribution..."
+IMAGES_MISSING=false
 for node in worker-001.t42dh8ka.lnxperf.boe worker-002.t42dh8ka.lnxperf.boe worker-003.t42dh8ka.lnxperf.boe worker-004.t42dh8ka.lnxperf.boe; do
-  if ! ssh -o StrictHostKeyChecking=no core@$node "sudo crictl images 2>/dev/null | grep -q k8s-overcommit-operator"; then
-    echo "  Warning: Image not found on $node"
-    IMAGES_READY=false
+  if ! ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 core@$node "sudo crictl images 2>/dev/null | grep -q k8s-overcommit-operator" 2>/dev/null; then
+    echo "⚠️  Image not found on $node"
+    IMAGES_MISSING=true
   fi
 done
 
-if [ "$IMAGES_READY" = false ]; then
+if [ "$IMAGES_MISSING" = true ]; then
   echo ""
-  echo "ERROR: Images not loaded on all nodes!"
-  echo "Run this first:"
+  echo "ERROR: s390x images not loaded on all worker nodes!"
   echo ""
+  echo "Run these commands first:"
   echo "  podman save localhost/k8s-overcommit-operator:1.1.1-s390x -o /tmp/overcommit-operator.tar"
   echo "  for node in worker-001.t42dh8ka.lnxperf.boe worker-002.t42dh8ka.lnxperf.boe worker-003.t42dh8ka.lnxperf.boe worker-004.t42dh8ka.lnxperf.boe; do"
   echo "    scp /tmp/overcommit-operator.tar core@\$node:/tmp/ &"
   echo "  done"
   echo "  wait"
   echo "  for node in worker-001.t42dh8ka.lnxperf.boe worker-002.t42dh8ka.lnxperf.boe worker-003.t42dh8ka.lnxperf.boe worker-004.t42dh8ka.lnxperf.boe; do"
-  echo "    ssh core@\$node \"sudo podman load -i /tmp/overcommit-operator.tar && sudo podman push localhost/k8s-overcommit-operator:1.1.1-s390x containers-storage:localhost/k8s-overcommit-operator:1.1.1-s390x\" &"
+  echo "    ssh core@\$node 'sudo podman load -i /tmp/overcommit-operator.tar && sudo podman push localhost/k8s-overcommit-operator:1.1.1-s390x containers-storage:localhost/k8s-overcommit-operator:1.1.1-s390x' &"
   echo "  done"
   echo "  wait"
   echo ""
   exit 1
 fi
-
 echo "✅ Images loaded on all worker nodes"
 
 # Step 2: Install cert-manager
@@ -44,82 +43,81 @@ else
     echo "cert-manager already installed"
 fi
 
-# Step 3: Find script directory
+# Step 3: Auto-find the k8s-overcommit-operator directory
 SCRIPT_DIR=$(dirname "$(readlink -f "$0")")
 cd "$SCRIPT_DIR" || {
     echo "Error: Could not locate k8s-overcommit-operator directory"
     exit 1
 }
 
-# Step 4: Clean up any previous failed installations
-echo "Cleaning up previous installations..."
-helm uninstall k8s-overcommit-operator -n k8s-overcommit 2>/dev/null || true
-kubectl delete namespace k8s-overcommit --force --grace-period=0 2>/dev/null || true
-sleep 3
+# Step 4: Create/prepare namespace for s390x deployment
+if kubectl get namespace k8s-overcommit &>/dev/null; then
+    echo "Namespace k8s-overcommit exists, cleaning up..."
+    helm uninstall k8s-overcommit-operator -n k8s-overcommit 2>/dev/null || true
+    kubectl delete namespace k8s-overcommit --force --grace-period=0 2>/dev/null || true
+    sleep 3
+fi
 
-# Step 5: Create and prepare namespace
 echo "Creating namespace k8s-overcommit..."
 kubectl create namespace k8s-overcommit
 kubectl label namespace k8s-overcommit app.kubernetes.io/managed-by=Helm
 kubectl annotate namespace k8s-overcommit meta.helm.sh/release-name=k8s-overcommit-operator
 kubectl annotate namespace k8s-overcommit meta.helm.sh/release-namespace=k8s-overcommit
 
-# Step 6: Apply CRDs
-echo "Applying CRDs..."
+# Step 5: Apply CRDs
+echo "Installing operator..."
 kubectl apply -f config/crd/bases/ 2>/dev/null | grep -i created || echo "CRDs ready"
 
-# Step 7: Update deployment template for s390x
-echo "Configuring deployment for s390x..."
+# Step 6: Configure deployment for s390x
 if ! grep -q "imagePullPolicy:" chart/templates/03-deployment.yaml; then
+  echo "Configuring s390x image settings..."
   sed -i '/image: {{ .Values.deployment.image.registry/a\          imagePullPolicy: IfNotPresent' chart/templates/03-deployment.yaml
 fi
 
-# Step 8: Install operator with Helm (using custom s390x image)
-echo "Installing operator with custom s390x image..."
-helm install k8s-overcommit-operator ./chart \
+# Step 7: Install with Helm using s390x image
+helm install k8s-overcommit-operator chart/ \
   --namespace k8s-overcommit \
   --set deployment.image.registry=localhost \
   --set deployment.image.image=k8s-overcommit-operator \
   --set deployment.image.tag=1.1.1-s390x \
   --wait \
-  --timeout=10m
-
+  --timeout=10m 2>/dev/null || {
+    echo "Helm install failed, trying upgrade..."
+    helm upgrade k8s-overcommit-operator chart/ \
+      --namespace k8s-overcommit \
+      --set deployment.image.registry=localhost \
+      --set deployment.image.image=k8s-overcommit-operator \
+      --set deployment.image.tag=1.1.1-s390x \
+      --wait \
+      --timeout=10m
+  }
 echo "Operator installed"
 
-# Step 9: Wait for operator pod to be ready
-echo "Waiting for operator pod to be ready..."
-kubectl wait --for=condition=Ready --timeout=300s pod -l app=k8s-overcommit-operator -n k8s-overcommit 2>/dev/null || {
-  echo "  Warning: Operator pod not ready yet. Checking status..."
+# Step 8: Wait for operator to be ready
+echo "Waiting for operator pod..."
+kubectl wait --for=condition=Ready --timeout=120s pod -l app=k8s-overcommit-operator -n k8s-overcommit 2>/dev/null || {
+  echo "⚠️  Warning: Operator pod not ready yet"
   kubectl get pods -n k8s-overcommit
-  kubectl describe pod -l app=k8s-overcommit-operator -n k8s-overcommit | tail -20
 }
 
-# Step 10: Apply configurations
+# Step 9: Apply configurations
 echo "Applying configurations..."
 kubectl apply -f overcommit-cluster.yaml >/dev/null
 kubectl apply -f overcommit-classes.yaml >/dev/null
 echo "Configuration applied"
 
+# Step 10: Wait for webhooks to be ready
+echo "Waiting for webhook pods..."
+sleep 10
+kubectl wait --for=condition=Ready --timeout=120s pod -l app.kubernetes.io/component=webhook -n k8s-overcommit 2>/dev/null || true
+
 echo ""
-echo "================================"
-echo "Installation Status:"
-echo "================================"
-echo ""
-echo "Operator Pod:"
-kubectl get pods -n k8s-overcommit -o wide
-echo ""
-echo "Overcommit Resources:"
+echo "Status:"
 kubectl get overcommit
-echo ""
-echo "OvercommitClass Resources:"
 kubectl get overcommitclass
 echo ""
-echo "================================"
-echo " Installation complete!"
-echo "================================"
+echo "Operator Pods:"
+kubectl get pods -n k8s-overcommit
 echo ""
-echo "Deploy test pods with:"
+echo "Installation complete. Deploy pods with:"
 echo "  kubectl apply -f test-overcommit-high.yaml"
-echo ""
-echo "Monitor operator logs:"
-echo "  kubectl logs -n k8s-overcommit -l app=k8s-overcommit-operator -f"
