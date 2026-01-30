@@ -39,7 +39,8 @@ func (pl *Overcommit) Name() string {
 
 // Score calculates the score for a pod on a node
 func (pl *Overcommit) Score(ctx context.Context, state *framework.CycleState, pod *v1.Pod, nodeName string) (int64, *framework.Status) {
-    fmt.Printf("🎯 Overcommit plugin scoring pod %s on node %s\n", pod.Name, nodeName)
+	fmt.Printf("🎯 Overcommit plugin scoring pod %s on node %s\n", pod.Name, nodeName)
+
 	// Detect pod-level configuration from labels
 	podConfig := pl.detectPodConfiguration(ctx, pod)
 
@@ -65,6 +66,7 @@ func (pl *Overcommit) Score(ctx context.Context, state *framework.CycleState, po
 	metrics, err := pl.queryNodeMetrics(ctx, nodeName, combinedConfig.L0HypervisorHost)
 	if err != nil {
 		// Non-fatal: return neutral score if metrics unavailable
+		fmt.Printf("⚠️ Failed to query metrics for node %s: %v\n", nodeName, err)
 		return 0, nil
 	}
 
@@ -88,7 +90,10 @@ func (pl *Overcommit) Score(ctx context.Context, state *framework.CycleState, po
 	// For zVM nodes: penalize if LPAR t42lp41 CPU is high
 	score = applyL0ThrottlingPenalty(score, metrics, combinedConfig)
 
-	return normalizeScore(score), nil
+	finalScore := normalizeScore(score)
+	fmt.Printf("✅ Node %s final score: %d (CPU: %.1f%%, Mode: %s)\n", nodeName, finalScore, metrics.CPUUtilization, combinedConfig.SchedulingMode)
+
+	return finalScore, nil
 }
 
 // NormalizeScore normalizes scores across all nodes (0-100 range)
@@ -117,17 +122,24 @@ func (pl *Overcommit) NormalizeScore(ctx context.Context, state *framework.Cycle
 		scores[i].Score = (scores[i].Score - lowest) * framework.MaxNodeScore / (highest - lowest)
 	}
 
+	fmt.Printf("📊 Normalized scores for pod %s: ", pod.Name)
+	for _, s := range scores {
+		fmt.Printf("%s=%d ", s.Name, s.Score)
+	}
+	fmt.Printf("\n")
+
 	return nil
 }
 
 // ScoreExtensions returns the score extensions interface
 func (pl *Overcommit) ScoreExtensions() framework.ScoreExtensions {
-    fmt.Printf("🎯 Overcommit plugin scoring pod %s on node %s\n", pod.Name, nodeName)
 	return pl
 }
 
 // New creates a new instance of the Overcommit plugin
 func New(_ runtime.Object, h framework.Handle) (framework.Plugin, error) {
+	fmt.Println("🚀 Initializing Overcommit scheduler plugin...")
+
 	// Get in-cluster Kubernetes config
 	config, err := rest.InClusterConfig()
 	if err != nil {
@@ -168,5 +180,6 @@ func New(_ runtime.Object, h framework.Handle) (framework.Plugin, error) {
 	defer cancel()
 	_ = plugin.loadOvercommitClassesFromCRD(ctx)
 
+	fmt.Println("✅ Overcommit plugin initialized successfully!")
 	return plugin, nil
 }
