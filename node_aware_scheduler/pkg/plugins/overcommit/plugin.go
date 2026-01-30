@@ -2,6 +2,7 @@ package overcommit
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net/http"
 	"time"
@@ -156,7 +157,7 @@ func New(_ runtime.Object, h framework.Handle) (framework.Plugin, error) {
 		return nil, fmt.Errorf("failed to create dynamic client: %w", err)
 	}
 
-	// Create HTTP client for Prometheus queries
+	// Create HTTP client for Prometheus queries with TLS skip
 	httpClient := &http.Client{
 		Timeout: 30 * time.Second,
 		Transport: &http.Transport{
@@ -164,6 +165,9 @@ func New(_ runtime.Object, h framework.Handle) (framework.Plugin, error) {
 			MaxIdleConnsPerHost: MaxIdleConnsPerHost,
 			IdleConnTimeout:     IdleConnTimeout,
 			DisableKeepAlives:   false,
+			TLSClientConfig: &tls.Config{
+				InsecureSkipVerify: true, // Skip TLS verification for internal cluster services
+			},
 		},
 	}
 
