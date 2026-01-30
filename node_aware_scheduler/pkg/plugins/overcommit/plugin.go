@@ -39,6 +39,7 @@ func (pl *Overcommit) Name() string {
 
 // Score calculates the score for a pod on a node
 func (pl *Overcommit) Score(ctx context.Context, state *framework.CycleState, pod *v1.Pod, nodeName string) (int64, *framework.Status) {
+    fmt.Printf("🎯 Overcommit plugin scoring pod %s on node %s\n", pod.Name, nodeName)
 	// Detect pod-level configuration from labels
 	podConfig := pl.detectPodConfiguration(ctx, pod)
 
@@ -121,6 +122,7 @@ func (pl *Overcommit) NormalizeScore(ctx context.Context, state *framework.Cycle
 
 // ScoreExtensions returns the score extensions interface
 func (pl *Overcommit) ScoreExtensions() framework.ScoreExtensions {
+    fmt.Printf("🎯 Overcommit plugin scoring pod %s on node %s\n", pod.Name, nodeName)
 	return pl
 }
 

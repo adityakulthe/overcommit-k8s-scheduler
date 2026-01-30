@@ -19,7 +19,7 @@ const (
 	PrometheusRetryDelay   = 2 * time.Second
 	PrometheusQueryTimeout = 10 * time.Second
 	// Updated for OpenShift monitoring stack
-	PrometheusURL = "http://thanos-querier.openshift-monitoring.svc:9091"
+	PrometheusURL = "http://prometheus-k8s.openshift-monitoring.svc:9091"
 )
 
 var (
