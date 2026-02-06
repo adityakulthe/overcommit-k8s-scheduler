@@ -1,0 +1,21 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: overcommit-crd-reader
+rules:
+- apiGroups: ["overcommit.inditex.dev"]
+  resources: ["overcommitclasses"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: node-aware-scheduler-overcommit-reader
+subjects:
+- kind: ServiceAccount
+  name: node-aware-scheduler
+  namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: overcommit-crd-reader
+  apiGroup: rbac.authorization.k8s.io

@@ -20,7 +20,7 @@ const (
 	PrometheusMaxRetries   = 3
 	PrometheusRetryDelay   = 2 * time.Second
 	PrometheusQueryTimeout = 10 * time.Second
-	PrometheusURL          = "http://prometheus-k8s-0.prometheus-operated.openshift-monitoring.svc:9090"
+	PrometheusURL          = "http://prometheus.monitoring.svc:9090"
 )
 
 var (
@@ -177,7 +177,7 @@ func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, l0H
 func buildCPUUtilizationQuery(nodeName string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
-	b.WriteString("100 - (avg by (instance) (irate(node_cpu_seconds_total{mode='idle'}[1m])) * 100) * on(instance) group_left(nodename) (node_uname_info{nodename=~'(?i:(")
+	b.WriteString("100 - (avg by (instance) (irate(node_cpu_seconds_total{mode='idle'}[1m])) * 100) * on(instance) group_left(nodename) node_uname_info{nodename=~'(?i:(")
 	b.WriteString(nodeName)
 	b.WriteString("))'}")
 	query := b.String()

@@ -1,0 +1,49 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: openshift-prometheus-reader
+rules:
+- apiGroups: [""]
+  resources: ["services", "endpoints", "pods"]
+  verbs: ["get", "list", "watch"]
+  resourceNames: ["prometheus-k8s"]
+- nonResourceURLs: ["/metrics", "/federate"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: scheduler-prometheus-reader
+subjects:
+- kind: ServiceAccount
+  name: node-aware-scheduler
+  namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: openshift-prometheus-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: prometheus-metrics-reader
+  namespace: openshift-monitoring
+rules:
+- apiGroups: [""]
+  resources: ["services/proxy"]
+  resourceNames: ["prometheus-k8s"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: scheduler-prometheus-metrics
+  namespace: openshift-monitoring
+subjects:
+- kind: ServiceAccount
+  name: node-aware-scheduler
+  namespace: kube-system
+roleRef:
+  kind: Role
+  name: prometheus-metrics-reader
+  apiGroup: rbac.authorization.k8s.io
