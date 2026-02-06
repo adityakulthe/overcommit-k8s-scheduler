@@ -14,16 +14,15 @@ import (
 )
 
 const (
-	// Prometheus config for OpenShift
+	// Prometheus config
 	PrometheusMaxRetries   = 3
 	PrometheusRetryDelay   = 2 * time.Second
 	PrometheusQueryTimeout = 10 * time.Second
-	// Updated for OpenShift monitoring stack
-	PrometheusURL = "http://prometheus-k8s.openshift-monitoring.svc:9091"
+	PrometheusURL          = "http://prometheus-kube-prometheus-prometheus.default.svc:9090"
 )
 
 var (
-	// Pool for string builders to reduce allocations
+	// Pool for string builders
 	stringBuilderPool = sync.Pool{
 		New: func() interface{} {
 			return &strings.Builder{}
@@ -48,46 +47,40 @@ type PrometheusResult struct {
 }
 
 // queryNodeMetrics queries all metrics for a node in parallel
-// For zVM nodes, also queries L0 hypervisor (t42lp41) CPU
-func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, l0Host string) (NodeMetrics, error) {
+func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, l0Host string) (*NodeMetrics, error) {
 	var metrics NodeMetrics
 	var wg sync.WaitGroup
 
 	// Determine number of queries
 	numQueries := 4
 	if l0Host != "" {
-		// Add L0 hypervisor query for zVM nodes
 		numQueries = 5
 	}
 
 	errs := make([]error, numQueries)
 	wg.Add(numQueries)
 
-	// Query 1: CPU utilization of the node
 	go func() {
 		defer wg.Done()
 		metrics.CPUUtilization, errs[0] = pl.queryPrometheusWithRetry(ctx, buildCPUUtilizationQuery(nodeName))
 	}()
 
-	// Query 2: Pod count on the node
 	go func() {
 		defer wg.Done()
 		metrics.PodCount, errs[1] = pl.queryPrometheusWithRetry(ctx, buildPodCountQuery(nodeName))
 	}()
 
-	// Query 3: Allocatable CPU capacity
 	go func() {
 		defer wg.Done()
 		metrics.AllocatableCPU, errs[2] = pl.queryPrometheusWithRetry(ctx, buildAllocatableCPUQuery(nodeName))
 	}()
 
-	// Query 4: Requested CPU by pods
 	go func() {
 		defer wg.Done()
 		metrics.RequestedCPU, errs[3] = pl.queryPrometheusWithRetry(ctx, buildRequestedCPUQuery(nodeName))
 	}()
 
-	// Query 5: L0 hypervisor CPU (for zVM nodes on t42lp41)
+	// Query L0 hypervisor CPU if available
 	if l0Host != "" {
 		go func() {
 			defer wg.Done()
@@ -100,14 +93,12 @@ func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, l0H
 
 	wg.Wait()
 
-	// CPU utilization is critical
 	if errs[0] != nil {
-		return metrics, fmt.Errorf("failed to query CPU utilization: %w", errs[0])
+		return &metrics, fmt.Errorf("failed to query CPU utilization: %w", errs[0])
 	}
 
-	// Allocatable CPU is critical
 	if errs[2] != nil {
-		return metrics, fmt.Errorf("failed to query allocatable CPU: %w", errs[2])
+		return &metrics, fmt.Errorf("failed to query allocatable CPU: %w", errs[2])
 	}
 
 	// L0 query errors are non-fatal - just continue without it
@@ -115,12 +106,10 @@ func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, l0H
 		metrics.L0HypervisorCPU = 0
 	}
 
-	return metrics, nil
+	return &metrics, nil
 }
 
 // Query builders using sync.Pool for efficiency
-
-// buildCPUUtilizationQuery builds query for node CPU utilization
 func buildCPUUtilizationQuery(nodeName string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
@@ -132,7 +121,6 @@ func buildCPUUtilizationQuery(nodeName string) string {
 	return query
 }
 
-// buildPodCountQuery builds query for pod count on node
 func buildPodCountQuery(nodeName string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
@@ -144,7 +132,6 @@ func buildPodCountQuery(nodeName string) string {
 	return query
 }
 
-// buildAllocatableCPUQuery builds query for node allocatable CPU
 func buildAllocatableCPUQuery(nodeName string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
@@ -156,7 +143,6 @@ func buildAllocatableCPUQuery(nodeName string) string {
 	return query
 }
 
-// buildRequestedCPUQuery builds query for total CPU requests on node
 func buildRequestedCPUQuery(nodeName string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
@@ -169,8 +155,6 @@ func buildRequestedCPUQuery(nodeName string) string {
 }
 
 // buildL0HypervisorCPUQuery builds query for L0 hypervisor host CPU usage
-// For zVM nodes: queries t42lp41 LPAR CPU utilization
-// Format: "t42lp41:9100" or "t42lp41.domain:9100"
 func buildL0HypervisorCPUQuery(l0HostInstance string) string {
 	if l0HostInstance == "" {
 		return ""
@@ -186,9 +170,10 @@ func buildL0HypervisorCPUQuery(l0HostInstance string) string {
 	return query
 }
 
-// queryPrometheusWithRetry queries Prometheus with exponential backoff retry
+// queryPrometheusWithRetry queries Prometheus with retry logic
 func (pl *Overcommit) queryPrometheusWithRetry(ctx context.Context, query string) (float64, error) {
 	var lastErr error
+
 	for attempt := 1; attempt <= PrometheusMaxRetries; attempt++ {
 		value, err := pl.queryPrometheus(ctx, query)
 		if err == nil {
@@ -197,7 +182,6 @@ func (pl *Overcommit) queryPrometheusWithRetry(ctx context.Context, query string
 
 		lastErr = err
 		if attempt < PrometheusMaxRetries {
-			// Exponential backoff
 			select {
 			case <-time.After(PrometheusRetryDelay * time.Duration(attempt)):
 			case <-ctx.Done():
@@ -215,6 +199,7 @@ func (pl *Overcommit) queryPrometheus(ctx context.Context, query string) (float6
 	defer cancel()
 
 	promURL := fmt.Sprintf("%s/api/v1/query?query=%s", PrometheusURL, url.QueryEscape(query))
+
 	req, err := http.NewRequestWithContext(queryCtx, http.MethodGet, promURL, nil)
 	if err != nil {
 		return 0, fmt.Errorf("failed to create request: %w", err)
@@ -224,7 +209,6 @@ func (pl *Overcommit) queryPrometheus(ctx context.Context, query string) (float6
 	if err != nil {
 		return 0, fmt.Errorf("HTTP request failed: %w", err)
 	}
-
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {

@@ -2,7 +2,6 @@ package overcommit
 
 import (
 	"context"
-	"crypto/tls"
 	"fmt"
 	"net/http"
 	"time"
@@ -16,7 +15,6 @@ import (
 
 const (
 	Name = "Overcommit"
-
 	// HTTP client config
 	MaxIdleConns        = 100
 	MaxIdleConnsPerHost = 20
@@ -40,12 +38,10 @@ func (pl *Overcommit) Name() string {
 
 // Score calculates the score for a pod on a node
 func (pl *Overcommit) Score(ctx context.Context, state *framework.CycleState, pod *v1.Pod, nodeName string) (int64, *framework.Status) {
-	fmt.Printf("🎯 Overcommit plugin scoring pod %s on node %s\n", pod.Name, nodeName)
-
-	// Detect pod-level configuration from labels
+	// Detect pod configuration
 	podConfig := pl.detectPodConfiguration(ctx, pod)
 
-	// Get node information
+	// Get node info
 	nodeInfo, err := pl.handle.SnapshotSharedLister().NodeInfos().Get(nodeName)
 	if err != nil {
 		return 0, framework.NewStatus(framework.Error, fmt.Sprintf("failed to get node info: %v", err))
@@ -56,54 +52,42 @@ func (pl *Overcommit) Score(ctx context.Context, state *framework.CycleState, po
 		return 0, framework.NewStatus(framework.Error, "node not found")
 	}
 
-	// Detect node-level configuration (baremetal, KVM, zVM)
+	// Detect node configuration
 	nodeConfig := detectNodeConfiguration(node)
-
-	// Combine pod and node configurations
 	combinedConfig := calculateCombinedConfiguration(podConfig, nodeConfig)
 
-	// Query node metrics from Prometheus
-	// For zVM nodes, also query L0 hypervisor (t42lp41) CPU
+	// Query Prometheus metrics (returns *NodeMetrics pointer)
 	metrics, err := pl.queryNodeMetrics(ctx, nodeName, combinedConfig.L0HypervisorHost)
 	if err != nil {
-		// Non-fatal: return neutral score if metrics unavailable
-		fmt.Printf("⚠️ Failed to query metrics for node %s: %v\n", nodeName, err)
+		// Silently return 0 score if metrics unavailable (don't block scheduling)
 		return 0, nil
 	}
 
-	// Calculate effective capacity considering overcommit ratios
+	// Calculate effective capacity
 	effectiveCapacity := calculateEffectiveCapacity(metrics.AllocatableCPU, combinedConfig)
 
 	// Calculate base score based on scheduling mode
 	var score float64
 	if combinedConfig.SchedulingMode == ModePerformance {
-		// Performance mode: prefer low utilization, high headroom
 		score = calculatePerformanceScore(metrics, effectiveCapacity)
 	} else {
-		// Cost-efficiency mode: prefer high packing, avoid hot nodes
 		score = calculateCostEfficiencyScore(metrics, effectiveCapacity)
 	}
 
-	// Apply penalties based on combined risk (pod + node)
+	// Apply penalties
 	score = applyRiskPenalties(score, combinedConfig)
-
-	// Apply L0 hypervisor throttling penalty
-	// For zVM nodes: penalize if LPAR t42lp41 CPU is high
 	score = applyL0ThrottlingPenalty(score, metrics, combinedConfig)
 
-	finalScore := normalizeScore(score)
-	fmt.Printf("✅ Node %s final score: %d (CPU: %.1f%%, Mode: %s)\n", nodeName, finalScore, metrics.CPUUtilization, combinedConfig.SchedulingMode)
-
-	return finalScore, nil
+	return normalizeScore(score), nil
 }
 
-// NormalizeScore normalizes scores across all nodes (0-100 range)
+// NormalizeScore normalizes scores across all nodes
 func (pl *Overcommit) NormalizeScore(ctx context.Context, state *framework.CycleState, pod *v1.Pod, scores framework.NodeScoreList) *framework.Status {
 	if len(scores) == 0 {
 		return nil
 	}
 
-	// Find min and max scores
+	// Find highest and lowest scores
 	highest, lowest := scores[0].Score, scores[0].Score
 	for i := 1; i < len(scores); i++ {
 		if scores[i].Score < lowest {
@@ -118,36 +102,28 @@ func (pl *Overcommit) NormalizeScore(ctx context.Context, state *framework.Cycle
 		lowest--
 	}
 
-	// Normalize to framework.MaxNodeScore (100)
+	// Normalize to 0-100 range
 	for i := range scores {
 		scores[i].Score = (scores[i].Score - lowest) * framework.MaxNodeScore / (highest - lowest)
 	}
 
-	fmt.Printf("📊 Normalized scores for pod %s: ", pod.Name)
-	for _, s := range scores {
-		fmt.Printf("%s=%d ", s.Name, s.Score)
-	}
-	fmt.Printf("\n")
-
 	return nil
 }
 
-// ScoreExtensions returns the score extensions interface
+// ScoreExtensions returns the score extensions
 func (pl *Overcommit) ScoreExtensions() framework.ScoreExtensions {
 	return pl
 }
 
-// New creates a new instance of the Overcommit plugin
+// New creates a new instance of the plugin
 func New(_ runtime.Object, h framework.Handle) (framework.Plugin, error) {
-	fmt.Println("🚀 Initializing Overcommit scheduler plugin...")
-
-	// Get in-cluster Kubernetes config
+	// Create in-cluster config
 	config, err := rest.InClusterConfig()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get in-cluster config: %w", err)
 	}
 
-	// Increase QPS for high-throughput scheduling
+	// Increase QPS for better performance
 	config.QPS = 50
 	config.Burst = 100
 
@@ -157,7 +133,7 @@ func New(_ runtime.Object, h framework.Handle) (framework.Plugin, error) {
 		return nil, fmt.Errorf("failed to create dynamic client: %w", err)
 	}
 
-	// Create HTTP client for Prometheus queries with TLS skip
+	// Create HTTP client for Prometheus queries
 	httpClient := &http.Client{
 		Timeout: 30 * time.Second,
 		Transport: &http.Transport{
@@ -165,9 +141,6 @@ func New(_ runtime.Object, h framework.Handle) (framework.Plugin, error) {
 			MaxIdleConnsPerHost: MaxIdleConnsPerHost,
 			IdleConnTimeout:     IdleConnTimeout,
 			DisableKeepAlives:   false,
-			TLSClientConfig: &tls.Config{
-				InsecureSkipVerify: true, // Skip TLS verification for internal cluster services
-			},
 		},
 	}
 
@@ -179,11 +152,10 @@ func New(_ runtime.Object, h framework.Handle) (framework.Plugin, error) {
 		httpClient:    httpClient,
 	}
 
-	// Pre-load OvercommitClass CRDs into cache
+	// Pre-load overcommit classes from CRDs
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = plugin.loadOvercommitClassesFromCRD(ctx)
 
-	fmt.Println("✅ Overcommit plugin initialized successfully!")
 	return plugin, nil
 }
