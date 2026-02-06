@@ -20,7 +20,7 @@ const (
 	PrometheusMaxRetries   = 3
 	PrometheusRetryDelay   = 2 * time.Second
 	PrometheusQueryTimeout = 10 * time.Second
-	PrometheusURL          = "http://prometheus-kube-prometheus-prometheus.default.svc:9090"
+	PrometheusURL          = "http://prometheus-k8s-0.prometheus-operated.openshift-monitoring.svc:9090"
 )
 
 var (
