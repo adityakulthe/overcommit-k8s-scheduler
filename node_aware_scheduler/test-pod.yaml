@@ -11,6 +11,7 @@ metadata:
   name: test-performance-1
   namespace: test-scheduler
   labels:
+    inditex.com/overcommit-class: high
     scheduler.priority: performance
 spec:
   schedulerName: node-aware-scheduler
@@ -29,6 +30,7 @@ metadata:
   name: test-cost-efficiency-1
   namespace: test-scheduler
   labels:
+    inditex.com/overcommit-class: high
     scheduler.priority: cost-efficiency
 spec:
   schedulerName: node-aware-scheduler
