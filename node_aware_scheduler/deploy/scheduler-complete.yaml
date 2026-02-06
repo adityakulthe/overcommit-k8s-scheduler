@@ -31,6 +31,20 @@ roleRef:
   name: system:volume-scheduler
   apiGroup: rbac.authorization.k8s.io
 ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: node-aware-scheduler-extension-apiserver
+  namespace: kube-system
+roleRef:
+  kind: Role
+  name: extension-apiserver-authentication-reader
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: node-aware-scheduler
+  namespace: kube-system
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -41,13 +55,16 @@ data:
     apiVersion: kubescheduler.config.k8s.io/v1
     kind: KubeSchedulerConfiguration
     leaderElection:
-      leaderElect: false
+      leaderElect: true
+      resourceName: node-aware-scheduler
+      resourceNamespace: kube-system
     profiles:
     - schedulerName: node-aware-scheduler
       plugins:
         score:
           enabled:
           - name: Overcommit
+            weight: 10
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -69,12 +86,27 @@ spec:
       serviceAccountName: node-aware-scheduler
       containers:
       - name: scheduler
-        image: adityakulthe23/node-aware-scheduler:0.0.2
-        imagePullPolicy: Always
+        image: localhost/node-aware-scheduler:1.0.0-s390x
+        imagePullPolicy: IfNotPresent
         command:
-        - /usr/local/bin/node-aware-scheduler
+        - /node-aware-scheduler
         - --config=/etc/kubernetes/scheduler-config.yaml
-        - --v=5
+        - --v=3
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 10259
+            scheme: HTTPS
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 10259
+            scheme: HTTPS
+          initialDelaySeconds: 5
+          periodSeconds: 5
         volumeMounts:
         - name: config
           mountPath: /etc/kubernetes
@@ -82,7 +114,7 @@ spec:
         resources:
           requests:
             cpu: 100m
-            memory: 128Mi
+            memory: 200Mi
           limits:
             cpu: 500m
             memory: 512Mi
