@@ -9,6 +9,7 @@ WORKERS=(
 )
 
 IMAGE_NAME="localhost/node-aware-scheduler:1.0.0-s390x"
+TAR_FILE="/tmp/node-aware-scheduler.tar"
 
 echo "================================================"
 echo "🏗️  Step 1: Building node-aware-scheduler"
@@ -22,8 +23,12 @@ echo ""
 echo "================================================"
 echo "📦 Step 2: Saving image to tar"
 echo "================================================"
-podman save -o /tmp/node-aware-scheduler.tar ${IMAGE_NAME}
-ls -lh /tmp/node-aware-scheduler.tar
+
+# Remove old tar if exists
+rm -f ${TAR_FILE}
+
+podman save -o ${TAR_FILE} ${IMAGE_NAME}
+ls -lh ${TAR_FILE}
 
 echo ""
 echo "================================================"
@@ -31,7 +36,7 @@ echo "🚀 Step 3: Copying to worker nodes"
 echo "================================================"
 for node in "${WORKERS[@]}"; do
   echo "  → $node"
-  scp /tmp/node-aware-scheduler.tar core@$node:/tmp/ &
+  scp ${TAR_FILE} core@$node:/tmp/ &
 done
 wait
 echo "✅ Copy complete"
@@ -42,7 +47,7 @@ echo "📥 Step 4: Loading on worker nodes"
 echo "================================================"
 for node in "${WORKERS[@]}"; do
   echo "  → $node"
-  ssh core@$node "sudo podman load -i /tmp/node-aware-scheduler.tar && \
+  ssh core@$node "sudo podman load -i ${TAR_FILE} && \
                   sudo podman push ${IMAGE_NAME} \
                   containers-storage:${IMAGE_NAME}" &
 done
@@ -55,7 +60,7 @@ echo "🔍 Step 5: Verifying images on nodes"
 echo "================================================"
 for node in "${WORKERS[@]}"; do
   echo "=== $node ==="
-  ssh core@$node "sudo crictl images | grep node-aware-scheduler"
+  ssh core@$node "sudo crictl images | grep node-aware-scheduler" || echo "  Not found on $node"
 done
 
 echo ""
@@ -63,16 +68,25 @@ echo "================================================"
 echo "☸️  Step 6: Deploying to Kubernetes"
 echo "================================================"
 
-# Deploy scheduler
+# Check if deployment exists and delete if needed
+if kubectl get deployment node-aware-scheduler -n kube-system &>/dev/null; then
+  echo "⚠️  Existing deployment found, deleting..."
+  kubectl delete deployment node-aware-scheduler -n kube-system --grace-period=0 --force
+  sleep 5
+fi
+
 kubectl apply -f deploy/scheduler-complete.yaml
 echo "✅ Scheduler deployed"
 
-# Wait for ready
 echo ""
 echo "⏳ Waiting for scheduler to be ready..."
 kubectl wait --for=condition=ready pod \
   -l component=node-aware-scheduler \
-  -n kube-system --timeout=180s || true
+  -n kube-system --timeout=180s || {
+  echo "⚠️  Timeout waiting for pod. Checking status..."
+  kubectl get pods -n kube-system | grep node-aware-scheduler
+  kubectl describe pod -n kube-system -l component=node-aware-scheduler | tail -30
+}
 
 echo ""
 echo "================================================"
@@ -89,11 +103,12 @@ SCHEDULER_POD=$(kubectl get pod -n kube-system -l component=node-aware-scheduler
 if [ -n "$SCHEDULER_POD" ]; then
   echo "Scheduler pod: $SCHEDULER_POD"
   echo ""
-  echo "Last 30 lines of logs:"
-  kubectl logs -n kube-system $SCHEDULER_POD --tail=30
+  echo "Last 50 lines of logs:"
+  kubectl logs -n kube-system $SCHEDULER_POD --tail=50 || echo "⚠️  Could not get logs yet"
 else
-  echo "⚠️  Scheduler pod not found yet. Check with:"
-  echo "   kubectl get pods -n kube-system | grep node-aware"
+  echo "⚠️  Scheduler pod not found. Check with:"
+  echo "   kubectl get pods -n kube-system -l component=node-aware-scheduler"
+  echo "   kubectl describe pod -n kube-system -l component=node-aware-scheduler"
 fi
 
 echo ""
@@ -101,12 +116,11 @@ echo "================================================"
 echo "✅ DEPLOYMENT COMPLETE!"
 echo "================================================"
 echo ""
-echo "Next steps:"
-echo "1. Verify Prometheus is accessible:"
-echo "   kubectl get svc -A | grep prometheus"
+echo "Verify Prometheus connectivity:"
+echo "  kubectl get svc -A | grep prometheus"
 echo ""
-echo "2. Test the scheduler:"
-echo "   kubectl apply -f test-pod.yaml"
+echo "Test the scheduler:"
+echo "  kubectl apply -f test-pod.yaml"
 echo ""
-echo "3. Check scheduler decisions:"
-echo "   kubectl get events -A --sort-by='.lastTimestamp' | grep node-aware"
+echo "Monitor scheduling:"
+echo "  kubectl get pods -n test-scheduler -o wide -w"
