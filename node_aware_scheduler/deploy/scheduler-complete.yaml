@@ -89,7 +89,7 @@ spec:
         image: localhost/node-aware-scheduler:1.0.0-s390x
         imagePullPolicy: IfNotPresent
         command:
-        - /node-aware-scheduler
+        - /usr/local/bin/node-aware-scheduler
         - --config=/etc/kubernetes/scheduler-config.yaml
         - --v=3
         livenessProbe:
