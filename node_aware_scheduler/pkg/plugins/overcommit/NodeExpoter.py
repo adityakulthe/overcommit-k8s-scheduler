@@ -2,11 +2,11 @@
 """
 Hyptop Prometheus Exporter for Kubernetes Scheduler
 Reads node labels, discovers LPARs, collects hyptop metrics, exposes to Prometheus
+Uses nsenter to execute hyptop on host when running in container
 """
 
 import subprocess
 import time
-import re
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from kubernetes import client, config
 from threading import Thread
@@ -24,8 +24,12 @@ class HyptopCollector:
         # Load Kubernetes config
         try:
             config.load_incluster_config()  # If running in cluster
+            self.in_container = True
+            print("[INFO] Running in cluster mode")
         except:
             config.load_kube_config()  # If running on bastion with kubeconfig
+            self.in_container = False
+            print("[INFO] Running in bastion mode")
         
         self.v1 = client.CoreV1Api()
         self.metrics_cache = ""
@@ -82,18 +86,41 @@ class HyptopCollector:
     def collect_hyptop_metrics(self, lpar_names):
         """
         Run hyptop and collect CPU metrics for specified LPARs
+        Uses nsenter to run on host if in container
         Returns: dict of {lpar_name: cpu_utilization}
         """
         metrics = {}
         
         try:
-            # Run hyptop command
+            # Build hyptop command
+            if self.in_container:
+                # Use nsenter to escape container and run on host
+                cmd = [
+                    "nsenter", "-t", "1", "-m", "-u", "-i", "-n", "-p",
+                    "--", "/usr/bin/hyptop", "-b", "-d", "5", "-n", "1", 
+                    "-f", "#,T,c,e,m", "-S", "c"
+                ]
+                print("[DEBUG] Running hyptop via nsenter (container mode)")
+            else:
+                # Direct execution on bastion
+                cmd = [
+                    "hyptop", "-b", "-d", "5", "-n", "1", 
+                    "-f", "#,T,c,e,m", "-S", "c"
+                ]
+                print("[DEBUG] Running hyptop directly (bastion mode)")
+            
+            # Execute hyptop
             result = subprocess.run(
-                ["hyptop", "-b", "-d", "5", "-n", "1", "-f", "#,T,c,e,m", "-S", "c"],
+                cmd,
                 capture_output=True,
                 text=True,
                 timeout=10
             )
+            
+            if result.returncode != 0:
+                print(f"[ERROR] hyptop exited with code {result.returncode}")
+                print(f"[ERROR] stderr: {result.stderr}")
+                return metrics
             
             # Parse output for target LPARs
             for line in result.stdout.split('\n'):
@@ -111,6 +138,8 @@ class HyptopCollector:
             
         except subprocess.TimeoutExpired:
             print("[ERROR] hyptop command timed out")
+        except FileNotFoundError as e:
+            print(f"[ERROR] Command not found: {e}")
         except Exception as e:
             print(f"[ERROR] Failed to collect hyptop metrics: {e}")
         
