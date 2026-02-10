@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings" // ADDED: for strings.ToUpper()
 	"sync"
 	"time"
 
@@ -220,9 +221,24 @@ func detectNodeConfiguration(node *v1.Node) OvercommitConfig {
 		}
 	}
 
-	// Extract L0 hypervisor host (for KVM or zVM nodes)
-	if l0Host, exists := node.Labels[L0HypervisorHostLabelKey]; exists {
-		config.L0HypervisorHost = l0Host
+	if config.NodeType == NodeTypeZVM {
+		if hostLpar, exists := node.Labels["zvm.ibm.com/hostlpar"]; exists {
+			config.L0HypervisorHost = strings.ToUpper(hostLpar) // "T42LP41"
+		}
+	}
+
+	// For KVM nodes: auto-extract host LPAR (if label exists)
+	if config.NodeType == NodeTypeKVM {
+		if hostLpar, exists := node.Labels["kvm.ibm.com/hostlpar"]; exists {
+			config.L0HypervisorHost = strings.ToUpper(hostLpar)
+		}
+	}
+
+	// Fallback: check manual label (for backward compatibility)
+	if config.L0HypervisorHost == "" {
+		if l0Host, exists := node.Labels[L0HypervisorHostLabelKey]; exists {
+			config.L0HypervisorHost = l0Host
+		}
 	}
 
 	return config

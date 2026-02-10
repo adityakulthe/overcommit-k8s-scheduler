@@ -76,10 +76,8 @@ func calculateEffectiveCapacity(allocatableCPU float64, config OvercommitConfig)
 	if config.SchedulingMode == ModePerformance &&
 		config.NodeType == NodeTypeKVM &&
 		config.NodeOvercommitRatio > 1.0 {
-
 		originalCapacity := capacity
 		capacity /= config.NodeOvercommitRatio
-
 		klog.V(5).InfoS("Applied KVM overcommit adjustment",
 			"nodeType", config.NodeType,
 			"overcommitRatio", fmt.Sprintf("%.2f", config.NodeOvercommitRatio),
@@ -91,7 +89,6 @@ func calculateEffectiveCapacity(allocatableCPU float64, config OvercommitConfig)
 	if config.NodeType == NodeTypeKVM && config.PodCPURatio < 0.5 {
 		originalCapacity := capacity
 		capacity /= 1.0 + (0.5 - config.PodCPURatio)
-
 		klog.V(5).InfoS("Applied aggressive pod overcommit adjustment",
 			"podCPURatio", fmt.Sprintf("%.2f", config.PodCPURatio),
 			"originalCapacity", fmt.Sprintf("%.2f", originalCapacity),
@@ -176,7 +173,6 @@ func applyRiskPenalties(score float64, config OvercommitConfig) float64 {
 		penalty := (config.CombinedRisk - ExtremeRiskThreshold) * 20.0
 		score -= penalty
 		totalPenalty += penalty
-
 		klog.V(5).InfoS("Applied extreme risk penalty",
 			"combinedRisk", fmt.Sprintf("%.2f", config.CombinedRisk),
 			"threshold", fmt.Sprintf("%.2f", ExtremeRiskThreshold),
@@ -188,11 +184,9 @@ func applyRiskPenalties(score float64, config OvercommitConfig) float64 {
 	if config.CombinedRisk > HighRiskThreshold &&
 		config.NodeType == NodeTypeKVM &&
 		config.SchedulingMode == ModePerformance {
-
 		penalty := (config.CombinedRisk - HighRiskThreshold) * 10.0
 		score -= penalty
 		totalPenalty += penalty
-
 		klog.V(5).InfoS("Applied KVM high-risk penalty",
 			"combinedRisk", fmt.Sprintf("%.2f", config.CombinedRisk),
 			"threshold", fmt.Sprintf("%.2f", HighRiskThreshold),
@@ -207,7 +201,6 @@ func applyRiskPenalties(score float64, config OvercommitConfig) float64 {
 		penalty := (config.CombinedRisk - 3.0) * 5.0
 		score -= penalty
 		totalPenalty += penalty
-
 		klog.V(5).InfoS("Applied moderate risk penalty",
 			"combinedRisk", fmt.Sprintf("%.2f", config.CombinedRisk),
 			"threshold", "3.00",
@@ -230,14 +223,12 @@ func applyRiskPenalties(score float64, config OvercommitConfig) float64 {
 	return score
 }
 
-// applyL0ThrottlingPenalty applies penalties when L0 hypervisor is saturated
 func applyL0ThrottlingPenalty(score float64, metrics NodeMetrics, config OvercommitConfig) float64 {
-	// Only apply to KVM nodes with L0 host configured
-	if config.NodeType != NodeTypeKVM || config.L0HypervisorHost == "" {
+
+	if config.L0HypervisorHost == "" {
 		return score
 	}
 
-	// If L0 hypervisor CPU is above threshold, apply penalty
 	if metrics.L0HypervisorCPU > L0HypervisorCPUThreshold {
 		excessCPU := metrics.L0HypervisorCPU - L0HypervisorCPUThreshold
 		// Aggressive penalty: 2x the excess percentage

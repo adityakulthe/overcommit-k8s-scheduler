@@ -226,9 +226,13 @@ func buildL0HypervisorCPUQuery(l0HostInstance string) string {
 
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
-	b.WriteString("100 - (avg by (instance) (rate(node_cpu_seconds_total{mode='idle',instance='")
-	b.WriteString(l0HostInstance)
-	b.WriteString("'}[1m])) * 100)")
+
+	// OLD: b.WriteString("100 - (avg by (instance) (rate(node_cpu_seconds_total{mode='idle',instance='")
+	// NEW: Query hyptop LPAR CPU utilization directly
+	b.WriteString("hyptop_lpar_cpu_utilization{lpar=\"")
+	b.WriteString(l0HostInstance) // e.g., "T42LP41"
+	b.WriteString("\"}")
+
 	query := b.String()
 	stringBuilderPool.Put(b)
 	return query
@@ -237,7 +241,6 @@ func buildL0HypervisorCPUQuery(l0HostInstance string) string {
 // queryPrometheusWithRetry queries Prometheus with retry logic
 func (pl *Overcommit) queryPrometheusWithRetry(ctx context.Context, query string) (float64, error) {
 	var lastErr error
-
 	for attempt := 1; attempt <= PrometheusMaxRetries; attempt++ {
 		value, err := pl.queryPrometheus(ctx, query)
 		if err == nil {
@@ -258,7 +261,6 @@ func (pl *Overcommit) queryPrometheusWithRetry(ctx context.Context, query string
 				"maxRetries", PrometheusMaxRetries,
 				"retryDelay", retryDelay,
 				"error", err)
-
 			select {
 			case <-time.After(retryDelay):
 				// Continue to next retry
@@ -286,7 +288,6 @@ func (pl *Overcommit) queryPrometheus(ctx context.Context, query string) (float6
 	// Build Prometheus URL
 	promURL := fmt.Sprintf("%s/api/v1/query?query=%s", PrometheusURL, url.QueryEscape(query))
 
-	// Log query execution at v=6 to avoid spam
 	klog.V(6).InfoS("Executing Prometheus query",
 		"prometheusURL", PrometheusURL,
 		"query", query,
@@ -308,6 +309,7 @@ func (pl *Overcommit) queryPrometheus(ctx context.Context, query string) (float6
 			"query", query)
 		return 0, fmt.Errorf("HTTP request failed: %w", err)
 	}
+
 	defer resp.Body.Close()
 
 	// Check HTTP status code
