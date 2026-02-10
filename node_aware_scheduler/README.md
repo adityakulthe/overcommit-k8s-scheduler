@@ -1,45 +1,44 @@
-# CMIO-scheduler
+# Node-Aware Scheduler
 
-CMIO-scheduler is a Kubernetes scheduler based on the [*Scheduling Framework*](https://kubernetes.io/docs/concepts/scheduling-eviction/scheduling-framework/) that schedules tasks according to nodes' CPU, Memory and I/O speed (CMIO).
+Kubernetes scheduler plugin with intelligent resource overcommitment for heterogeneous clusters.
 
 ## Description
 
-This project is the implementation of a Kubernetes scheduler proposed in the master thesis "[An I/O-aware scheduler for containerized data-intensive HPC tasks in Kubernetes-based heterogeneous clusters](http://kth.diva-portal.org/smash/record.jsf?pid=diva2%3A1725008&dswid=5071)".
+This scheduler extends the Kubernetes scheduling framework with overcommit-aware pod placement. It supports multiple node types , integrates with Prometheus for real-time metrics, and provides two scheduling modes: performance-focused and cost-efficiency-focused scheduling.
 
-## Author
+## Features
 
-Zheyun Wu @ KTH Royal Institute of Technology
+- Resource overcommit ratios configurable via Custom Resource Definitions
+- Performance mode: prioritizes nodes with lower utilization and more headroom
+- Cost-efficiency mode: packs workloads tightly while avoiding hot nodes
+- L0 hypervisor awareness for KVM/z/VM nodes to detect CPU throttling
+- Risk-based penalties for aggressive overcommitment scenarios
 
 ## Prerequisites
 
-### Container Registry
+### Kubernetes Cluster
 
-This project assumes that there is a container registry server running on localhost:30002
+- Kubernetes version 1.20 or higher
+- kubectl configured to access the cluster
+
+### Prometheus
+
+- Prometheus deployed in the cluster (default: `http://prometheus.monitoring.svc:9090`)
+- kube-state-metrics exporter installed
+- node-exporter installed on all nodes
+
+### Required Metrics
+
+- `node_cpu_seconds_total`
+- `kube_pod_info`
+- `kube_node_status_allocatable`
+- `kube_pod_container_resource_requests`
 
 ## Usage
 
-### Build CMIO-scheduler
+### Build Node-Aware Scheduler
 
 ```bash
-cd cmio-scheduler
+cd node-aware-scheduler
 
-go build
-```
-
-### Package the CMIO-scheduler executable as a Docker image
-
-```bash
-docker build -t localhost:30002/cmio-scheduler:0.0.1 .
-
-docker push localhost:30002/cmio-scheduler:0.0.1
-```
-
-### Deploy
-
-```bash
-cd  deploy
-
-kubectl apply -f rbac.yaml
-kubectl apply -f configmap.yaml
-kubectl apply -f deploy.yaml
-```
+go build -o scheduler main.go
