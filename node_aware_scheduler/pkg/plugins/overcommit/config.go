@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings" // ADDED: for strings.ToUpper()
+	"strings"
 	"sync"
 	"time"
 
@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/klog/v2"
 )
 
 const (
@@ -221,23 +222,33 @@ func detectNodeConfiguration(node *v1.Node) OvercommitConfig {
 		}
 	}
 
+	// Extract L0 hypervisor host for zVM nodes
 	if config.NodeType == NodeTypeZVM {
 		if hostLpar, exists := node.Labels["zvm.ibm.com/hostlpar"]; exists {
-			config.L0HypervisorHost = strings.ToUpper(hostLpar) // "T42LP41"
+			config.L0HypervisorHost = strings.ToUpper(hostLpar)
+			klog.V(5).InfoS("Detected zVM hypervisor host",
+				"node", node.Name,
+				"l0Host", config.L0HypervisorHost)
 		}
 	}
 
-	// For KVM nodes: auto-extract host LPAR (if label exists)
+	// Extract L0 hypervisor host for KVM nodes
 	if config.NodeType == NodeTypeKVM {
 		if hostLpar, exists := node.Labels["kvm.ibm.com/hostlpar"]; exists {
 			config.L0HypervisorHost = strings.ToUpper(hostLpar)
+			klog.V(5).InfoS("Detected KVM hypervisor host",
+				"node", node.Name,
+				"l0Host", config.L0HypervisorHost)
 		}
 	}
 
 	// Fallback: check manual label (for backward compatibility)
 	if config.L0HypervisorHost == "" {
 		if l0Host, exists := node.Labels[L0HypervisorHostLabelKey]; exists {
-			config.L0HypervisorHost = l0Host
+			config.L0HypervisorHost = strings.ToUpper(l0Host)
+			klog.V(5).InfoS("Detected L0 host from manual label",
+				"node", node.Name,
+				"l0Host", config.L0HypervisorHost)
 		}
 	}
 

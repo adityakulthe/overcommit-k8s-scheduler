@@ -89,8 +89,8 @@ func (pl *Overcommit) Score(ctx context.Context, state *framework.CycleState, po
 		"schedulingMode", combinedConfig.SchedulingMode,
 		"nodeType", combinedConfig.NodeType)
 
-	// Query Prometheus for node metrics
-	metrics, err := pl.queryNodeMetrics(ctx, nodeName, combinedConfig.L0HypervisorHost)
+	// Query Prometheus for node metrics - CHANGED: Added nodeConfig.NodeType parameter
+	metrics, err := pl.queryNodeMetrics(ctx, nodeName, nodeConfig.NodeType, combinedConfig.L0HypervisorHost)
 	if err != nil {
 		// Log Prometheus query failure (non-fatal, return neutral score)
 		klog.V(3).InfoS("Failed to query node metrics, returning neutral score",

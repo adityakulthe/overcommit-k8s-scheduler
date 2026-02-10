@@ -20,7 +20,7 @@ const (
 	PrometheusMaxRetries   = 3
 	PrometheusRetryDelay   = 2 * time.Second
 	PrometheusQueryTimeout = 10 * time.Second
-	PrometheusURL          = "http://prometheus.monitoring.svc:9090"
+	PrometheusURL          = "http://prometheus.monitoring.svc:9090" // KEPT ORIGINAL
 )
 
 var (
@@ -49,13 +49,14 @@ type PrometheusResult struct {
 }
 
 // queryNodeMetrics queries all metrics for a node in parallel
-func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, l0Host string) (NodeMetrics, error) {
+func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, nodeType string, l0Host string) (NodeMetrics, error) {
 	var metrics NodeMetrics
 	var wg sync.WaitGroup
 
 	// Log query start
 	klog.V(5).InfoS("Querying node metrics from Prometheus",
 		"node", nodeName,
+		"nodeType", nodeType,
 		"l0Host", l0Host,
 		"prometheusURL", PrometheusURL)
 
@@ -71,9 +72,10 @@ func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, l0H
 	// Query 1: CPU Utilization
 	go func() {
 		defer wg.Done()
-		query := buildCPUUtilizationQuery(nodeName)
+		query := buildCPUUtilizationQuery(nodeName, nodeType)
 		klog.V(6).InfoS("Querying CPU utilization",
 			"node", nodeName,
+			"nodeType", nodeType,
 			"query", query)
 		metrics.CPUUtilization, errs[0] = pl.queryPrometheusWithRetry(ctx, query)
 	}()
@@ -164,6 +166,7 @@ func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, l0H
 	// Log successful metric retrieval
 	klog.V(5).InfoS("Successfully retrieved node metrics",
 		"node", nodeName,
+		"nodeType", nodeType,
 		"cpuUtilization", fmt.Sprintf("%.2f%%", metrics.CPUUtilization),
 		"allocatableCPU", fmt.Sprintf("%.2f", metrics.AllocatableCPU),
 		"requestedCPU", fmt.Sprintf("%.2f", metrics.RequestedCPU),
@@ -174,12 +177,30 @@ func (pl *Overcommit) queryNodeMetrics(ctx context.Context, nodeName string, l0H
 }
 
 // Query builders using sync.Pool for efficiency
-func buildCPUUtilizationQuery(nodeName string) string {
+func buildCPUUtilizationQuery(nodeName string, nodeType string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
-	b.WriteString("100 - (avg by (instance) (irate(node_cpu_seconds_total{mode='idle'}[1m])) * 100) * on(instance) group_left(nodename) node_uname_info{nodename=~'(?i:(")
-	b.WriteString(nodeName)
-	b.WriteString("))'}")
+
+	// Use hyptop for KVM/ZVM nodes, regular node metrics for baremetal
+	if nodeType == NodeTypeKVM || nodeType == NodeTypeZVM {
+		b.WriteString("hyptop_lpar_cpu_utilization{node=~'(?i:(")
+		b.WriteString(nodeName)
+		b.WriteString("))'}")
+
+		klog.V(6).InfoS("Using hyptop query for virtualized node",
+			"node", nodeName,
+			"nodeType", nodeType)
+	} else {
+		// Baremetal: use regular node metrics
+		b.WriteString("100 - (avg by (instance) (irate(node_cpu_seconds_total{mode='idle'}[1m])) * 100) * on(instance) group_left(nodename) node_uname_info{nodename=~'(?i:(")
+		b.WriteString(nodeName)
+		b.WriteString("))'}")
+
+		klog.V(6).InfoS("Using regular node metrics for baremetal",
+			"node", nodeName,
+			"nodeType", nodeType)
+	}
+
 	query := b.String()
 	stringBuilderPool.Put(b)
 	return query
@@ -218,7 +239,7 @@ func buildRequestedCPUQuery(nodeName string) string {
 	return query
 }
 
-// buildL0HypervisorCPUQuery builds query for L0 hypervisor host CPU usage
+// buildL0HypervisorCPUQuery builds query for L0 hypervisor host CPU usage using hyptop
 func buildL0HypervisorCPUQuery(l0HostInstance string) string {
 	if l0HostInstance == "" {
 		return ""
@@ -227,14 +248,18 @@ func buildL0HypervisorCPUQuery(l0HostInstance string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
 
-	// OLD: b.WriteString("100 - (avg by (instance) (rate(node_cpu_seconds_total{mode='idle',instance='")
-	// NEW: Query hyptop LPAR CPU utilization directly
+	// Query hyptop LPAR CPU utilization directly
 	b.WriteString("hyptop_lpar_cpu_utilization{lpar=\"")
 	b.WriteString(l0HostInstance) // e.g., "T42LP41"
 	b.WriteString("\"}")
 
 	query := b.String()
 	stringBuilderPool.Put(b)
+
+	klog.V(6).InfoS("Built L0 hypervisor query",
+		"l0Host", l0HostInstance,
+		"query", query)
+
 	return query
 }
 
