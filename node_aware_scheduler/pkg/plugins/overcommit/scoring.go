@@ -224,8 +224,20 @@ func applyRiskPenalties(score float64, config OvercommitConfig) float64 {
 }
 
 func applyL0ThrottlingPenalty(score float64, metrics NodeMetrics, config OvercommitConfig) float64 {
+	klog.V(2).InfoS("L0/hyptop input for scoring",
+		"nodeL0Host", config.L0HypervisorHost,
+		"l0CPU", fmt.Sprintf("%.2f%%", metrics.L0HypervisorCPU),
+		"threshold", fmt.Sprintf("%.2f%%", L0HypervisorCPUThreshold),
+	)
 
 	if config.L0HypervisorHost == "" {
+		return score
+	}
+	if metrics.L0HypervisorCPU <= 0 {
+		klog.V(2).InfoS("L0/hyptop metric missing or zero (no penalty possible)",
+			"nodeL0Host", config.L0HypervisorHost,
+			"l0CPU", fmt.Sprintf("%.2f%%", metrics.L0HypervisorCPU),
+		)
 		return score
 	}
 
