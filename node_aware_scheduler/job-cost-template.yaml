@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cost-JOB_NUM
+  namespace: test-scheduler
+  labels:
+    scheduler.priority: cost-efficiency
+    inditex.com/overcommit-class: high
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: cost-workload
+        job-id: "JOB_NUM"
+        scheduler.priority: cost-efficiency
+        inditex.com/overcommit-class: high
+    spec:
+      schedulerName: node-aware-scheduler
+      restartPolicy: Never
+      containers:
+      - name: workload
+        image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+        resources:
+          limits:
+            cpu: "500m"
+            memory: "256Mi"
+        command: ["/bin/sh"]
+        args:
+        - -c
+        - |
+          echo "Cost-efficiency workload running..."
+          sleep 600

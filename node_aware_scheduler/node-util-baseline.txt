@@ -1,0 +1,8 @@
+NAME                              CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+master-01.t42dh8ka.lnxperf.boe    287m         3%       7056Mi          47%         
+master-02.t42dh8ka.lnxperf.boe    395m         5%       10128Mi         67%         
+master-03.t42dh8ka.lnxperf.boe    318m         4%       7350Mi          49%         
+worker-001.t42dh8ka.lnxperf.boe   102m         1%       3077Mi          20%         
+worker-002.t42dh8ka.lnxperf.boe   60m          0%       2594Mi          17%         
+worker-003.t42dh8ka.lnxperf.boe   407m         5%       4862Mi          15%         
+worker-004.t42dh8ka.lnxperf.boe   413m         5%       4452Mi          14%         

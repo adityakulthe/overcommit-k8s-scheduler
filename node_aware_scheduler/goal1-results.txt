@@ -1,0 +1,31 @@
+GOAL 1 EXPERIMENTAL RESULTS
+===========================
+
+RUN A: Baseline (No Overcommit, Default Scheduler)
+- Total pods: 35 running
+- Distribution: 9, 9, 9, 8 across 4 nodes
+- CPU requests: 1000m per pod
+- CPU utilization: 106-120% (overcommitted at node level)
+
+RUN B: High Overcommit (30%), Default Scheduler
+- Total pods: 58 running  
+- Distribution: 14, 15, 15, 14 across 4 nodes
+- CPU requests: 300m per pod (mutated by webhook)
+- CPU utilization: 56-60% per node
+- Improvement: +66% pod density vs baseline
+
+CONCLUSION:
+Webhook-based overcommit successfully increases pod density from 35 to 58 pods (+66%)
+by reducing CPU requests from 1000m to 300m while maintaining limits at 1000m.
+
+RUN C: High Overcommit (30%), Custom node-aware-scheduler
+- Total pods: 58-59 running
+- Distribution: 14, 15, 15, 15 across 4 nodes
+- CPU requests: 300m per pod (mutated by webhook)
+- CPU utilization: 56-60% per node
+- Improvement: +66% vs baseline (same as Run B)
+
+NOTES:
+- Custom scheduler achieved same density as default scheduler
+- No improvement observed (both saturated at ~58 pods)
+- Scheduler may not have been running or pods fell back to default scheduler

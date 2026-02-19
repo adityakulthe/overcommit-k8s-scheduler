@@ -1,0 +1,35 @@
+GOAL 2 EXPERIMENTAL RESULTS
+============================
+
+EXPERIMENT A: Performance Pods (node-aware-scheduler)
+- Total pods: 20
+- Baremetal placement: 11/20 (55%)
+- z/VM placement: 9/20 (45%)
+- Result: ❌ FAILED - Similar to random distribution
+- Root cause: z/VM had lower CPU utilization, scored higher in performance mode
+
+EXPERIMENT B: Cost-Efficiency Pods (node-aware-scheduler)
+- Total pods: 20
+- Baremetal placement: 0/20 (0%)
+- z/VM placement: 20/20 (100%) ✅
+- Result: ✅ SUCCESS - Perfect z/VM placement
+- Scoring logic: Preferred high CPU utilization nodes (worker-004 at 83% util)
+
+SCORING EXAMPLES FROM LOGS:
+Performance mode (prefers low util):
+- Baremetal: 53-45 points (63-67% CPU)
+- z/VM: 60-51 points (43% CPU) ← Won due to lower util
+
+Cost-efficiency mode (prefers high util):
+- Baremetal: 28-36 points (63-75% CPU)
+- z/VM: 56 points (83% CPU) ← Won due to higher util & overcommit
+
+CONCLUSION:
+Custom scheduler successfully places cost-efficiency workloads on z/VM (100% accuracy).
+Performance mode requires improvement: needs explicit node-type preference, not just
+utilization-based scoring.
+
+RECOMMENDED FIX:
+Add node-type bonus in performance mode:
+  if mode == "performance" && nodeType == "baremetal":
+      score += 30  // Strong preference for baremetal

@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: baseline-JOB_NUM
+  namespace: test-scheduler
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: stress-baseline
+        job-id: "JOB_NUM"
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: stress
+        image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+        resources:
+          requests:
+            cpu: "1000m"
+            memory: "512Mi"
+          limits:
+            cpu: "1000m"
+            memory: "512Mi"
+        command: ["/bin/sh"]
+        args:
+        - -c
+        - |
+          echo "Starting CPU stress test..."
+          timeout 600 sh -c 'while true; do :; done'

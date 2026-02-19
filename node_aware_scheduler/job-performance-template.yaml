@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: perf-JOB_NUM
+  namespace: test-scheduler
+  labels:
+    scheduler.priority: performance
+    inditex.com/overcommit-class: medium
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: perf-workload
+        job-id: "JOB_NUM"
+        scheduler.priority: performance
+        inditex.com/overcommit-class: medium
+    spec:
+      schedulerName: node-aware-scheduler
+      restartPolicy: Never
+      containers:
+      - name: workload
+        image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+        resources:
+          limits:
+            cpu: "1000m"
+            memory: "512Mi"
+        command: ["/bin/sh"]
+        args:
+        - -c
+        - |
+          echo "Performance workload running..."
+          timeout 600 sh -c 'while true; do :; done'
