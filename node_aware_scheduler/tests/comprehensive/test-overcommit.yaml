@@ -5,7 +5,7 @@ metadata:
   labels:
     scheduler.priority: performance
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: nginx
     image: nginx:alpine

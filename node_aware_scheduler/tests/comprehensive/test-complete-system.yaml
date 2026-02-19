@@ -6,7 +6,7 @@ metadata:
     inditex.com/overcommit-class: high
     scheduler.priority: performance
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: stress
     image: polinux/stress
@@ -28,7 +28,7 @@ metadata:
     inditex.com/overcommit-class: high
     scheduler.priority: efficiency
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: stress
     image: polinux/stress
@@ -50,7 +50,7 @@ metadata:
     inditex.com/overcommit-class: medium
     scheduler.priority: performance
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: stress
     image: polinux/stress
@@ -72,7 +72,7 @@ metadata:
     inditex.com/overcommit-class: medium
     scheduler.priority: efficiency
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: stress
     image: polinux/stress
@@ -93,7 +93,7 @@ metadata:
   labels:
     scheduler.priority: performance
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: stress
     image: polinux/stress
@@ -114,7 +114,7 @@ metadata:
   labels:
     scheduler.priority: efficiency
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: stress
     image: polinux/stress

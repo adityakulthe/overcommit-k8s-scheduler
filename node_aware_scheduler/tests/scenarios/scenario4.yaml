@@ -10,7 +10,7 @@ metadata:
     scheduler.priority: performance
     scenario: "scenario4"
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   restartPolicy: Never
   containers:
   - name: workload

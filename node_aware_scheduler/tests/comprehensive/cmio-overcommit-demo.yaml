@@ -6,7 +6,7 @@ metadata:
     inditex.com/overcommit-class: high
     scheduler.priority: efficiency
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: stress
     image: polinux/stress

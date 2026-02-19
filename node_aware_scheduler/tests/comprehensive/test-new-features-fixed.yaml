@@ -9,7 +9,7 @@ metadata:
     inditex.com/overcommit-class: high
     scheduler.priority: cost-efficiency
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: app
     image: nginx
@@ -30,7 +30,7 @@ metadata:
     inditex.com/overcommit-class: medium
     scheduler.priority: performance
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: app
     image: nginx
@@ -51,7 +51,7 @@ metadata:
     scheduler.priority: cost-efficiency
     # No overcommit-class label = will use default (medium)
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   containers:
   - name: app
     image: nginx

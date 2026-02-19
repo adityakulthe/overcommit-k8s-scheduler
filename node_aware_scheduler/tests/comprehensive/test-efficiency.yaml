@@ -6,7 +6,7 @@ metadata:
     inditex.com/overcommit-class: high     # High overcommit
     scheduler.priority: efficiency          # Prefer LOW-load nodes
 spec:
-  schedulerName: cmio-scheduler
+  schedulerName: node-aware-scheduler
   restartPolicy: Never
   containers:
   - name: nginx
