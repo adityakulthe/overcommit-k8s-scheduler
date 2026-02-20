@@ -181,25 +181,14 @@ func buildCPUUtilizationQuery(nodeName string, nodeType string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
 
-	// Use hyptop for KVM/ZVM nodes, regular node metrics for baremetal
-	if nodeType == NodeTypeKVM || nodeType == NodeTypeZVM {
-		b.WriteString("hyptop_lpar_cpu_utilization{node=~'(?i:(")
-		b.WriteString(nodeName)
-		b.WriteString("))'}")
+	// Use node_cpu_seconds_total for all node types (baremetal, KVM, zVM)
+	b.WriteString(`100 - (avg by (nodename) (irate(node_cpu_seconds_total{mode="idle",nodename="`)
+	b.WriteString(nodeName)
+	b.WriteString(`"}[2m])) * 100)`)
 
-		klog.V(6).InfoS("Using hyptop query for virtualized node",
-			"node", nodeName,
-			"nodeType", nodeType)
-	} else {
-		// Baremetal: use regular node metrics
-		b.WriteString("100 - (avg by (instance) (irate(node_cpu_seconds_total{mode='idle'}[1m])) * 100) * on(instance) group_left(nodename) node_uname_info{nodename=~'(?i:(")
-		b.WriteString(nodeName)
-		b.WriteString("))'}")
-
-		klog.V(6).InfoS("Using regular node metrics for baremetal",
-			"node", nodeName,
-			"nodeType", nodeType)
-	}
+	klog.V(6).InfoS("Using node_cpu_seconds_total query",
+		"node", nodeName,
+		"nodeType", nodeType)
 
 	query := b.String()
 	stringBuilderPool.Put(b)
