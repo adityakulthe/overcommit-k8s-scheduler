@@ -12,7 +12,7 @@ IMAGE_NAME="localhost/node-aware-scheduler:1.0.0-s390x"
 TAR_FILE="/tmp/node-aware-scheduler.tar"
 
 echo "================================================"
-echo "🏗️  Step 1: Building node-aware-scheduler"
+echo "Step 1: Building node-aware-scheduler"
 echo "================================================"
 
 # Clean old images
@@ -26,7 +26,7 @@ podman build -t ${IMAGE_NAME} \
 
 echo ""
 echo "================================================"
-echo "📦 Step 2: Saving image to tar"
+echo "Step 2: Saving image to tar"
 echo "================================================"
 
 # Remove old tar if exists
@@ -37,18 +37,18 @@ ls -lh ${TAR_FILE}
 
 echo ""
 echo "================================================"
-echo "🚀 Step 3: Copying to worker nodes"
+echo "Step 3: Copying to worker nodes"
 echo "================================================"
 for node in "${WORKERS[@]}"; do
   echo "  → $node"
   scp ${TAR_FILE} core@$node:/tmp/ &
 done
 wait
-echo "✅ Copy complete"
+echo "Copy complete"
 
 echo ""
 echo "================================================"
-echo "📥 Step 4: Loading on worker nodes"
+echo "Step 4: Loading on worker nodes"
 echo "================================================"
 for node in "${WORKERS[@]}"; do
   echo "  → $node"
@@ -57,76 +57,76 @@ for node in "${WORKERS[@]}"; do
                   containers-storage:${IMAGE_NAME}" &
 done
 wait
-echo "✅ Load complete"
+echo "Load complete"
 
 echo ""
 echo "================================================"
-echo "🔍 Step 5: Verifying images on nodes"
+echo "Step 5: Verifying images on nodes"
 echo "================================================"
 for node in "${WORKERS[@]}"; do
   echo "=== $node ==="
-  ssh core@$node "sudo crictl images | grep 'node-aware-scheduler.*1.0.0-s390x'" || echo "  ⚠️  Not found on $node"
+  ssh core@$node "sudo crictl images | grep 'node-aware-scheduler.*1.0.0-s390x'" || echo "  WARNING: Not found on $node"
 done
 
 echo ""
 echo "================================================"
-echo "☸️  Step 6: Deploying to Kubernetes"
+echo "Step 6: Deploying to Kubernetes"
 echo "================================================"
 
 # Delete existing deployment if exists
-kubectl delete deployment node-aware-scheduler -n kube-system --ignore-not-found=true
-kubectl delete configmap node-aware-scheduler-config -n kube-system --ignore-not-found=true
-kubectl delete clusterrolebinding node-aware-scheduler-as-kube-scheduler --ignore-not-found=true
-kubectl delete clusterrolebinding node-aware-scheduler-as-volume-scheduler --ignore-not-found=true
-kubectl delete rolebinding node-aware-scheduler-extension-apiserver -n kube-system --ignore-not-found=true
-kubectl delete serviceaccount node-aware-scheduler -n kube-system --ignore-not-found=true
+oc delete deployment node-aware-scheduler -n kube-system --ignore-not-found=true
+oc delete configmap node-aware-scheduler-config -n kube-system --ignore-not-found=true
+oc delete clusterrolebinding node-aware-scheduler-as-kube-scheduler --ignore-not-found=true
+oc delete clusterrolebinding node-aware-scheduler-as-volume-scheduler --ignore-not-found=true
+oc delete rolebinding node-aware-scheduler-extension-apiserver -n kube-system --ignore-not-found=true
+oc delete serviceaccount node-aware-scheduler -n kube-system --ignore-not-found=true
 
 sleep 5
 
 # Deploy fresh
-kubectl apply -f deploy/scheduler-complete.yaml
-echo "✅ Scheduler deployed"
+oc apply -f deploy/scheduler-complete.yaml
+echo "Scheduler deployed"
 
 echo ""
 echo "⏳ Waiting for scheduler to be ready..."
 sleep 10
 
-kubectl wait --for=condition=ready pod \
-  -l component=node-aware-scheduler \
+oc wait --for=condition=ready pod \
+  -l app=node-aware-scheduler \
   -n kube-system --timeout=180s || {
   echo ""
-  echo "⚠️  Pod not ready yet. Checking status..."
-  kubectl get pods -n kube-system | grep node-aware-scheduler
+  echo "WARNING: Pod not ready yet. Checking status..."
+  oc get pods -n kube-system | grep node-aware-scheduler
   echo ""
   echo "Detailed status:"
-  kubectl describe pod -n kube-system -l component=node-aware-scheduler | tail -50
+  oc describe pod -n kube-system -l app=node-aware-scheduler | tail -50
 }
 
 echo ""
 echo "================================================"
-echo "📊 Deployment Status"
+echo "Deployment Status"
 echo "================================================"
-kubectl get pods -n kube-system -l component=node-aware-scheduler -o wide
+oc get pods -n kube-system -l app=node-aware-scheduler -o wide
 
 echo ""
 echo "================================================"
-echo "📝 Checking Logs"
+echo "Checking Logs"
 echo "================================================"
-SCHEDULER_POD=$(kubectl get pod -n kube-system -l component=node-aware-scheduler -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || echo "")
+SCHEDULER_POD=$(oc get pod -n kube-system -l app=node-aware-scheduler -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || echo "")
 
 if [ -n "$SCHEDULER_POD" ]; then
   echo "Scheduler pod: $SCHEDULER_POD"
   echo ""
-  kubectl logs -n kube-system $SCHEDULER_POD --tail=50 2>&1 || {
+  oc logs -n kube-system $SCHEDULER_POD --tail=50 2>&1 || {
     echo "Cannot get logs yet. Checking pod status:"
-    kubectl describe pod -n kube-system $SCHEDULER_POD | grep -A 10 "Events:"
+    oc describe pod -n kube-system $SCHEDULER_POD | grep -A 10 "Events:"
   }
 else
-  echo "⚠️  Scheduler pod not found"
-  kubectl get pods -n kube-system | grep node-aware
+  echo "WARNING: Scheduler pod not found"
+  oc get pods -n kube-system | grep node-aware
 fi
 
 echo ""
 echo "================================================"
-echo "✅ DEPLOYMENT COMPLETE!"
+echo "Deployment complete"
 echo "================================================"
