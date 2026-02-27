@@ -198,9 +198,9 @@ func buildCPUUtilizationQuery(nodeName string, nodeType string) string {
 func buildPodCountQuery(nodeName string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
-	b.WriteString("count(kube_pod_info{node='")
+	b.WriteString(`count(kube_pod_info{node="`)
 	b.WriteString(nodeName)
-	b.WriteString("'})")
+	b.WriteString(`"})`)
 	query := b.String()
 	stringBuilderPool.Put(b)
 	return query
@@ -209,9 +209,9 @@ func buildPodCountQuery(nodeName string) string {
 func buildAllocatableCPUQuery(nodeName string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
-	b.WriteString("kube_node_status_allocatable{resource='cpu', node='")
+	b.WriteString(`kube_node_status_allocatable{resource="cpu", node="`)
 	b.WriteString(nodeName)
-	b.WriteString("'}")
+	b.WriteString(`"}`)
 	query := b.String()
 	stringBuilderPool.Put(b)
 	return query
@@ -220,9 +220,9 @@ func buildAllocatableCPUQuery(nodeName string) string {
 func buildRequestedCPUQuery(nodeName string) string {
 	b := stringBuilderPool.Get().(*strings.Builder)
 	b.Reset()
-	b.WriteString("sum(kube_pod_container_resource_requests{resource='cpu', node='")
+	b.WriteString(`sum(kube_pod_container_resource_requests{resource="cpu", node="`)
 	b.WriteString(nodeName)
-	b.WriteString("'})")
+	b.WriteString(`"})`)
 	query := b.String()
 	stringBuilderPool.Put(b)
 	return query

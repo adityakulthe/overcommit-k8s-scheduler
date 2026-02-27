@@ -74,7 +74,7 @@ func calculateEffectiveCapacity(allocatableCPU float64, config OvercommitConfig)
 
 	// Adjust for KVM nodes with overcommit in performance mode
 	if config.SchedulingMode == ModePerformance &&
-		config.NodeType == NodeTypeKVM &&
+		(config.NodeType == NodeTypeKVM || config.NodeType == NodeTypeZVM) &&
 		config.NodeOvercommitRatio > 1.0 {
 		originalCapacity := capacity
 		capacity /= config.NodeOvercommitRatio

@@ -2,7 +2,7 @@
 set -e
 
 echo "Installing K8S Overcommit Operator"
-echo "===================================}"
+echo "==================================="
 
 # Build the operator image if missing
 if ! podman image exists localhost/k8s-overcommit-operator:1.1.1-s390x; then
