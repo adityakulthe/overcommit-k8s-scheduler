@@ -1,0 +1,35 @@
+MIXED CONCURRENT WORKLOAD TEST
+================================
+20 pods deployed simultaneously: 10 performance + 10 cost-efficiency
+Same scheduler, same moment, competing for nodes.
+
+PERFORMANCE pods (scheduler.priority=performance, class=high):
+  mixed-perf-01 → worker-001 (baremetal) ✓
+  mixed-perf-02 → worker-001 (baremetal) ✓
+  mixed-perf-03 → worker-001 (baremetal) ✓
+  mixed-perf-04 → worker-001 (baremetal) ✓
+  mixed-perf-05 → worker-001 (baremetal) ✓
+  mixed-perf-06 → worker-001 (baremetal) ✓
+  mixed-perf-07 → worker-001 (baremetal) ✓
+  mixed-perf-08 → worker-002 (baremetal) ✓  (load balancing within BM)
+  mixed-perf-09 → worker-002 (baremetal) ✓
+  mixed-perf-10 → worker-001 (baremetal) ✓
+  Accuracy: 10/10 baremetal = 100%
+
+COST-EFFICIENCY pods (scheduler.priority=cost-efficiency, class=high):
+  mixed-cost-01 → worker-003 (zVM) ✓
+  mixed-cost-02 → worker-003 (zVM) ✓
+  mixed-cost-03 → worker-003 (zVM) ✓
+  mixed-cost-04 → worker-003 (zVM) ✓
+  mixed-cost-05 → worker-003 (zVM) ✓
+  mixed-cost-06 → worker-003 (zVM) ✓
+  mixed-cost-07 → worker-003 (zVM) ✓
+  mixed-cost-08 → worker-003 (zVM) ✓
+  mixed-cost-09 → worker-003 (zVM) ✓
+  mixed-cost-10 → worker-003 (zVM) ✓
+  Accuracy: 10/10 zVM = 100%
+
+Overall separation accuracy: 20/20 = 100%
+
+Conclusion: Scheduler correctly separates mixed workloads even under
+concurrent scheduling pressure. No cross-contamination between classes.

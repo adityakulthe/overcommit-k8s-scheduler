@@ -1,0 +1,21 @@
+---
+# SCENARIO 3: Conservative overcommit + Cost mode
+# Expected: multinode-m02 (82% util, max packing)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scenario3-low-cost
+  labels:
+    inditex.com/overcommit-class: low
+    scheduler.priority: cost-efficiency
+    scenario: "scenario3"
+spec:
+  schedulerName: node-aware-scheduler
+  restartPolicy: Never
+  containers:
+  - name: workload
+    image: nginx:alpine
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 512Mi

@@ -1,0 +1,23 @@
+LOADED NODE SCENARIO TEST — Supervisor's Scenario
+===================================================
+Setup: worker-003 (zVM) artificially loaded to ~36-38% CPU
+       worker-001 (baremetal) idle at 0.8% CPU
+       Performance pod deployed — scheduler must decide
+
+SCORING (real-time Prometheus data):
+  worker-001  baremetal  cpuUtil=0.8%   freeCPU=6.55  score=100  ← CHOSEN
+  worker-002  baremetal  cpuUtil=6.1%   freeCPU=7.08  score=100
+  worker-004  zVM        cpuUtil=2.8%   freeCPU=0.90  score=62
+  worker-003  zVM        cpuUtil=36.0%  freeCPU=0.43  score=36   ← AVOIDED
+
+SIMULTANEOUS BENCHMARK RESULTS (4 workers, 30s):
+  worker-001 (baremetal, chosen):    20,031,216 ops/sec  (5,007,804/worker)
+  worker-003 (zVM, under load):      15,473,294 ops/sec  (3,868,323/worker)
+
+Throughput improvement: +29.5% by choosing baremetal over loaded zVM
+Absolute gain: +4,557,922 ops/sec
+
+Conclusion: Custom scheduler correctly avoided the loaded zVM node
+and delivered 29.5% better CPU throughput for the performance workload.
+Default scheduler would have been unaware of the load and could have
+placed the pod on worker-003, resulting in 29.5% performance loss.

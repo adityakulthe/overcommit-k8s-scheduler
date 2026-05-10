@@ -1,0 +1,19 @@
+NODE SELECTION CONSISTENCY TEST (5 runs each, isolated)
+========================================================
+Performance pods (scheduler.priority=performance, class=high):
+  perf-1 → worker-001 (baremetal) ✅
+  perf-2 → worker-001 (baremetal) ✅
+  perf-3 → worker-001 (baremetal) ✅
+  perf-4 → worker-001 (baremetal) ✅
+  perf-5 → worker-002 (baremetal) ✅  (worker-001 filling up)
+  Accuracy: 5/5 baremetal = 100%
+
+Cost-efficiency pods (scheduler.priority=cost-efficiency, class=high):
+  cost-1 → worker-003 (zvm) ✅
+  cost-2 → worker-003 (zvm) ✅
+  cost-3 → worker-003 (zvm) ✅
+  cost-4 → worker-003 (zvm) ✅
+  cost-5 → worker-003 (zvm) ✅
+  Accuracy: 5/5 zVM = 100%
+
+Overall node-type selection accuracy: 10/10 = 100%

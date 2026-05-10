@@ -1,0 +1,360 @@
+# =============================================================
+# monitoring-setup.yaml
+#
+# Deploys the full monitoring stack for the node-aware scheduler.
+# The only section you need to edit is the ConfigMap at the top.
+# Everything else is configured automatically from it.
+# =============================================================
+
+# -------------------------------------------------------------
+# Edit this ConfigMap before running setup-monitoring.sh
+# -------------------------------------------------------------
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-monitoring-config
+  namespace: monitoring
+data:
+
+  # Map each worker node to its hypervisor LPAR.
+  # Format: <node-hostname>=<LPAR-name>
+  node_lpar_map: |
+    worker-001.t42dh8ka.lnxperf.boe=T42LP16
+    worker-002.t42dh8ka.lnxperf.boe=T42LP17
+    worker-003.t42dh8ka.lnxperf.boe=T42LP41
+    worker-004.t42dh8ka.lnxperf.boe=T42LP41
+
+  # Set the node type for each worker.
+  # Valid values: baremetal, zvm, kvm
+  node_type_map: |
+    worker-001.t42dh8ka.lnxperf.boe=baremetal
+    worker-002.t42dh8ka.lnxperf.boe=baremetal
+    worker-003.t42dh8ka.lnxperf.boe=zvm
+    worker-004.t42dh8ka.lnxperf.boe=zvm
+
+  # IP address of the bastion host where hyptop runs
+  bastion_ip: "10.15.9.254"
+
+  # Port for the hyptop exporter on the bastion
+  hyptop_port: "9102"
+
+  # Port for node-exporter on each worker node
+  # Using 9101 to avoid conflict with OpenShift's built-in node-exporter on 9100
+  node_exporter_port: "9101"
+
+  # Kubernetes namespace for the monitoring stack
+  prometheus_namespace: "monitoring"
+
+# -------------------------------------------------------------
+# Security Context Constraint
+# OpenShift requires this to allow node-exporter to read
+# host-level metrics from /proc, /sys and the root filesystem.
+# -------------------------------------------------------------
+---
+apiVersion: security.openshift.io/v1
+kind: SecurityContextConstraints
+metadata:
+  name: node-exporter-scc
+allowHostDirVolumePlugin: true
+allowHostNetwork: true
+allowHostPID: true
+allowHostPorts: false
+allowPrivilegedContainer: false
+allowedCapabilities: []
+defaultAddCapabilities: []
+fsGroup:
+  type: RunAsAny
+priority: 10
+readOnlyRootFilesystem: false
+requiredDropCapabilities:
+- ALL
+runAsUser:
+  type: RunAsAny
+seLinuxContext:
+  type: RunAsAny
+supplementalGroups:
+  type: RunAsAny
+users: []
+volumes:
+- configMap
+- downwardAPI
+- emptyDir
+- hostPath
+- persistentVolumeClaim
+- projected
+- secret
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: node-exporter
+  namespace: monitoring
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: node-exporter-scc-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:openshift:scc:node-exporter-scc
+subjects:
+- kind: ServiceAccount
+  name: node-exporter
+  namespace: monitoring
+
+# -------------------------------------------------------------
+# Node Exporter DaemonSet
+# Runs one pod on every node automatically. Uses hostNetwork
+# so it reads the actual node metrics rather than pod network.
+# -------------------------------------------------------------
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-exporter
+  namespace: monitoring
+  labels:
+    app: node-exporter
+spec:
+  selector:
+    matchLabels:
+      app: node-exporter
+  template:
+    metadata:
+      labels:
+        app: node-exporter
+    spec:
+      serviceAccountName: node-exporter
+      hostNetwork: true
+      hostPID: true
+      tolerations:
+      - operator: Exists
+      containers:
+      - name: node-exporter
+        image: prom/node-exporter:v1.6.1
+        args:
+          - '--path.procfs=/host/proc'
+          - '--path.sysfs=/host/sys'
+          - '--path.rootfs=/host/root'
+          - '--web.listen-address=:9101'
+          - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+        ports:
+        - containerPort: 9101
+          name: metrics
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          runAsUser: 65534
+        volumeMounts:
+        - name: proc
+          mountPath: /host/proc
+          readOnly: true
+        - name: sys
+          mountPath: /host/sys
+          readOnly: true
+        - name: root
+          mountPath: /host/root
+          readOnly: true
+      volumes:
+      - name: proc
+        hostPath:
+          path: /proc
+      - name: sys
+        hostPath:
+          path: /sys
+      - name: root
+        hostPath:
+          path: /
+
+---
+# Headless service so Prometheus discovers one endpoint per node
+apiVersion: v1
+kind: Service
+metadata:
+  name: node-exporter
+  namespace: monitoring
+  labels:
+    app: node-exporter
+spec:
+  clusterIP: None
+  ports:
+  - port: 9101
+    targetPort: 9101
+    name: metrics
+  selector:
+    app: node-exporter
+
+# -------------------------------------------------------------
+# Prometheus service account and RBAC
+# -------------------------------------------------------------
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: monitoring
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus
+rules:
+- apiGroups: [""]
+  resources: [nodes, nodes/proxy, nodes/metrics, services, endpoints, pods]
+  verbs: [get, list, watch]
+- apiGroups: [""]
+  resources: [configmaps]
+  verbs: [get]
+- nonResourceURLs: ["/metrics"]
+  verbs: [get]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus
+subjects:
+- kind: ServiceAccount
+  name: prometheus
+  namespace: monitoring
+
+---
+# Needed to scrape kube-state-metrics from openshift-monitoring
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus-cluster-monitoring-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-monitoring-view
+subjects:
+- kind: ServiceAccount
+  name: prometheus
+  namespace: monitoring
+
+# -------------------------------------------------------------
+# Prometheus scrape configuration
+# The hyptop target address is substituted by setup-monitoring.sh
+# from the values in cluster-monitoring-config above.
+# -------------------------------------------------------------
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    scrape_configs:
+
+      # node-exporter on each worker node (port 9101)
+      - job_name: 'node-exporter'
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names: [monitoring]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name]
+            action: keep
+            regex: node-exporter
+          - source_labels: [__meta_kubernetes_endpoint_node_name]
+            target_label: nodename
+          - source_labels: [__meta_kubernetes_endpoint_node_name]
+            target_label: instance
+
+      # kube-state-metrics from the OpenShift built-in monitoring stack
+      - job_name: 'kube-state-metrics'
+        scheme: https
+        tls_config:
+          insecure_skip_verify: true
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names: [openshift-monitoring]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name]
+            action: keep
+            regex: kube-state-metrics
+          - source_labels: [__meta_kubernetes_endpoint_port_name]
+            action: keep
+            regex: https-main
+
+      # hyptop exporter on the bastion host
+      # Address is replaced by setup-monitoring.sh at deploy time
+      - job_name: 'hyptop'
+        scrape_interval: 10s
+        static_configs:
+          - targets: ['BASTION_IP:HYPTOP_PORT']
+
+# -------------------------------------------------------------
+# Prometheus deployment
+# -------------------------------------------------------------
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      serviceAccountName: prometheus
+      containers:
+      - name: prometheus
+        image: prom/prometheus:v2.47.0
+        args:
+          - '--config.file=/etc/prometheus/prometheus.yml'
+          - '--storage.tsdb.path=/prometheus'
+          - '--web.enable-lifecycle'
+        ports:
+        - containerPort: 9090
+          name: web
+        volumeMounts:
+        - name: config
+          mountPath: /etc/prometheus
+        - name: storage
+          mountPath: /prometheus
+      volumes:
+      - name: config
+        configMap:
+          name: prometheus-config
+      - name: storage
+        emptyDir: {}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  type: ClusterIP
+  ports:
+  - port: 9090
+    targetPort: 9090
+    name: web
+  selector:
+    app: prometheus

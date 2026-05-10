@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T4 Concurrent Workload Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 p-4 md:p-8 font-sans">
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl p-8 border border-slate-200">
+        <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-black text-slate-800 tracking-tight">T4 — Mixed Concurrent Workload</h1>
+                <p class="text-slate-500">Real-time scheduling of alternating pod priorities.</p>
+            </div>
+            <div class="bg-emerald-500 text-white px-4 py-2 rounded-full font-bold text-sm animate-pulse">
+                PASSED: 20/20 SUCCESS
+            </div>
+        </div>
+
+        <!-- Infrastructure Lanes -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+            <!-- Baremetal Lane -->
+            <div class="border-2 border-dashed border-blue-200 rounded-xl p-6 bg-blue-50/30">
+                <div class="flex items-center gap-2 mb-4 text-blue-800 font-bold">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    IBM Z LPAR (Baremetal)
+                </div>
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-bold text-blue-600 uppercase mb-1">
+                        <span>Performance Pods</span>
+                        <span>100%</span>
+                    </div>
+                    <div class="w-full bg-blue-100 rounded-full h-4 overflow-hidden">
+                        <div class="bg-blue-600 h-full w-full"></div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2 italic">Routing targets: worker-001, worker-002</p>
+                </div>
+            </div>
+
+            <!-- z/VM Lane -->
+            <div class="border-2 border-dashed border-indigo-200 rounded-xl p-6 bg-indigo-50/30">
+                <div class="flex items-center gap-2 mb-4 text-indigo-800 font-bold">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    z/VM Guest (Shared)
+                </div>
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs font-bold text-indigo-600 uppercase mb-1">
+                        <span>Cost-Efficiency Pods</span>
+                        <span>100%</span>
+                    </div>
+                    <div class="w-full bg-indigo-100 rounded-full h-4 overflow-hidden">
+                        <div class="bg-indigo-600 h-full w-full"></div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2 italic">Routing targets: worker-003, worker-004</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Matrix Plot -->
+        <div class="h-64 w-full">
+            <canvas id="concurrencyChart"></canvas>
+        </div>
+
+        <!-- Result Matrix -->
+        <div class="mt-10 bg-slate-50 p-4 rounded-lg border border-slate-200">
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 text-center">Confusion Matrix</h3>
+            <div class="grid grid-cols-3 gap-2 text-center text-sm font-bold">
+                <div class="p-2"></div>
+                <div class="p-2 text-blue-600">Actual BM</div>
+                <div class="p-2 text-indigo-600">Actual z/VM</div>
+                
+                <div class="p-2 text-slate-500 text-left">Pred. Perf</div>
+                <div class="p-2 bg-emerald-100 text-emerald-800 rounded">10</div>
+                <div class="p-2 bg-slate-100 text-slate-400 rounded">0</div>
+                
+                <div class="p-2 text-slate-500 text-left">Pred. Cost</div>
+                <div class="p-2 bg-slate-100 text-slate-400 rounded">0</div>
+                <div class="p-2 bg-emerald-100 text-emerald-800 rounded-b">10</div>
+            </div>
+        </div>
+
+        <div class="mt-6 text-[11px] text-slate-400 text-center uppercase tracking-tight">
+            20 Pods submitted via single-loop bash script | Zero cross-contamination detected
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('concurrencyChart').getContext('2d');
+        
+        new Chart(ctx, {
+            type: 'scatter',
+            data: {
+                datasets: [
+                    {
+                        label: 'Performance Pods',
+                        data: Array.from({length: 10}, (_, i) => ({x: i+1, y: 1})),
+                        backgroundColor: '#2563eb',
+                        pointStyle: 'rectRounded',
+                        radius: 12
+                    },
+                    {
+                        label: 'Cost-Efficiency Pods',
+                        data: Array.from({length: 10}, (_, i) => ({x: i+1, y: 2})),
+                        backgroundColor: '#4f46e5',
+                        pointStyle: 'circle',
+                        radius: 12
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        title: { display: true, text: 'Submission Order (1-20)' },
+                        grid: { display: false }
+                    },
+                    y: {
+                        min: 0.5,
+                        max: 2.5,
+                        ticks: {
+                            callback: function(value) {
+                                if (value === 1) return 'Baremetal';
+                                if (value === 2) return 'z/VM';
+                                return '';
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { usePointStyle: true }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T5 CPU Throughput Degradation Curve</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 p-4 md:p-8 font-sans text-slate-900">
+    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+        <!-- Header -->
+        <div class="bg-red-700 p-8 text-white">
+            <h1 class="text-3xl font-bold">T5 — Throughput Degradation Curve</h1>
+            <p class="text-red-100 mt-2 italic font-medium">Validating the Physical CPU Boundary on z/VM (worker-003)</p>
+        </div>
+
+        <div class="p-8">
+            <!-- Key Findings Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                <div class="bg-slate-50 border-t-4 border-slate-400 p-4 rounded-lg shadow-sm">
+                    <span class="text-xs font-bold text-slate-500 uppercase">Baseline Score</span>
+                    <div class="text-xl font-bold mt-1">4.85M ops/sec</div>
+                    <p class="text-xs text-slate-400 mt-1">N=1 process (No competition)</p>
+                </div>
+                <div class="bg-amber-50 border-t-4 border-amber-500 p-4 rounded-lg shadow-sm">
+                    <span class="text-xs font-bold text-amber-600 uppercase tracking-tighter">Inflection Point (N=4)</span>
+                    <div class="text-xl font-bold mt-1 text-amber-900">-5.8% Loss</div>
+                    <p class="text-xs text-amber-700 mt-1 font-semibold">Physical Capacity Saturated</p>
+                </div>
+                <div class="bg-red-50 border-t-4 border-red-500 p-4 rounded-lg shadow-sm">
+                    <span class="text-xs font-bold text-red-600 uppercase">Max Stress (N=12)</span>
+                    <div class="text-xl font-bold mt-1 text-red-900">-51.3% Loss</div>
+                    <p class="text-xs text-red-700 mt-1 font-semibold">3x Overcommit Penalty</p>
+                </div>
+            </div>
+
+            <!-- Chart Container -->
+            <div class="mb-12 relative h-96">
+                <canvas id="degradationChart"></canvas>
+            </div>
+
+            <!-- Analysis Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-slate-900 text-slate-300 p-6 rounded-xl text-sm leading-relaxed border-l-8 border-red-500">
+                    <h3 class="text-white font-bold text-base mb-3 uppercase tracking-wide">The "Why" Behind the Logic</h3>
+                    <p class="mb-3">
+                        The test proves that z/VM performance remains stable as long as the number of active processes (pods) stays below or equal to the physical CPU count ($N=4$). 
+                    </p>
+                    <p class="mb-3">
+                        Beyond the <span class="text-amber-400 font-bold">saturation boundary</span>, throughput collapses because processes must compete for physical time-slices.
+                    </p>
+                    <p>
+                        This empirical data validates why the scheduler divides z/VM capacity by <span class="text-white font-bold underline">4.0</span> for performance-mode pods: it prevents them from ever entering the degradation zone.
+                    </p>
+                </div>
+
+                <div class="overflow-hidden border border-slate-200 rounded-xl shadow-sm">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100 border-b border-slate-200">
+                            <tr>
+                                <th class="p-3 font-bold">N (Proc)</th>
+                                <th class="p-3 font-bold">Ops/Sec (Avg)</th>
+                                <th class="p-3 font-bold text-right">Performance %</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr><td class="p-3">1</td><td class="p-3 font-mono">4,854,123</td><td class="p-3 text-right font-bold text-emerald-600">100%</td></tr>
+                            <tr><td class="p-3">2</td><td class="p-3 font-mono">4,865,085</td><td class="p-3 text-right font-bold text-emerald-600">100.2%</td></tr>
+                            <tr class="bg-amber-50/50"><td class="p-3 font-bold">4</td><td class="p-3 font-mono">4,571,168</td><td class="p-3 text-right font-bold text-amber-600">94.2%</td></tr>
+                            <tr><td class="p-3">8</td><td class="p-3 font-mono">3,598,417</td><td class="p-3 text-right font-bold text-red-500">74.1%</td></tr>
+                            <tr><td class="p-3">12</td><td class="p-3 font-mono">2,365,413</td><td class="p-3 text-right font-bold text-red-700 font-black">48.7%</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('degradationChart').getContext('2d');
+        
+        // Data interpolation for curve smoothing
+        const data = [
+            {n: 1, val: 4854123},
+            {n: 2, val: 4865085},
+            {n: 4, val: 4571168},
+            {n: 8, val: 3598417},
+            {n: 12, val: 2365413}
+        ];
+
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [1, 2, 4, 8, 12],
+                datasets: [{
+                    label: 'Per-Process Throughput (Ops/Sec)',
+                    data: data.map(d => d.val),
+                    borderColor: '#b91c1c',
+                    backgroundColor: 'rgba(185, 28, 28, 0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 6,
+                    pointBackgroundColor: '#fff',
+                    pointBorderWidth: 3,
+                    borderWidth: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        title: { display: true, text: 'Number of Concurrent Processes (N)', font: { weight: 'bold' } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Ops/Sec per Process', font: { weight: 'bold' } }
+                    }
+                },
+                plugins: {
+                    annotation: {
+                        annotations: {
+                            line1: {
+                                type: 'line',
+                                xMin: 2, // Corresponds to N=4 index in labels
+                                xMax: 2,
+                                borderColor: 'orange',
+                                borderWidth: 2,
+                                borderDash: [6, 6],
+                                label: {
+                                    display: true,
+                                    content: 'Physical CPU Limit (4)',
+                                    position: 'start'
+                                }
+                            }
+                        }
+                    },
+                    legend: { display: false }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

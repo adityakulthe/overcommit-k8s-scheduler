@@ -1,0 +1,12 @@
+TEST 3: CPU Computation Benchmark (Python sum of squares, 5M iterations)
+=========================================================================
+Node            Type       Load Avg    Run1    Run2    Run3    Run4    Run5    AVG
+worker-001      baremetal  0.04        0.3612  0.3816  0.3622  0.3639  0.3659  0.3670s
+worker-003      zvm        0.15        0.3827  0.3745  0.3627  0.3627  0.3818  0.3729s
+
+zVM overhead vs baremetal: +1.6% (+0.0059s)
+
+Key insight: IBM z/VM shows minimal single-pod overhead (+1.6%).
+However, zVM nodes run at cpu_ratio=4.0 (4x overcommit), meaning
+under concurrent load the performance gap widens - justifying the
+scheduler's node-type-aware scoring with BaremetalPerformanceBonus=15.

@@ -1,0 +1,91 @@
+apiVersion: v1
+items:
+- apiVersion: overcommit.inditex.dev/v1alphav1
+  kind: OvercommitClass
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"overcommit.inditex.dev/v1alphav1","kind":"OvercommitClass","metadata":{"annotations":{},"name":"high"},"spec":{"annotations":{"description":"Aggressive overcommit for I/O batch jobs"},"cpuOvercommit":0.3,"excludedNamespaces":".*(^(kube-system|cert-manager|prometheus).*).*","isDefault":false,"labels":{"workload-type":"batch-io"},"memoryOvercommit":0.7}}
+    creationTimestamp: "2026-02-11T09:35:47Z"
+    generation: 1
+    name: high
+    ownerReferences:
+    - apiVersion: overcommit.inditex.dev/v1alphav1
+      blockOwnerDeletion: true
+      controller: true
+      kind: Overcommit
+      name: cluster
+      uid: e7ea4927-40c2-4677-a183-ad77461efd8b
+    resourceVersion: "4836752"
+    uid: d553bf98-fc50-4223-b2b0-8126cd96ec45
+  spec:
+    annotations:
+      description: Aggressive overcommit for I/O batch jobs
+    cpuOvercommit: 0.2
+    excludedNamespaces: .*(^(kube-system|cert-manager|prometheus).*).*
+    isDefault: false
+    labels:
+      workload-type: batch-io
+    memoryOvercommit: 0.7
+  status:
+    conditions:
+    - lastTransitionTime: "2026-02-11T09:35:47Z"
+      message: All managed resources are ready
+      reason: AllResourcesReady
+      status: "True"
+      type: ResourcesReady
+    resources:
+    - name: high-webhook-deployment
+      ready: true
+    - name: high-webhook-service
+      ready: true
+    - name: high-webhook-certificate
+      ready: true
+    - name: high-overcommit-webhook
+      ready: true
+- apiVersion: overcommit.inditex.dev/v1alphav1
+  kind: OvercommitClass
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"overcommit.inditex.dev/v1alphav1","kind":"OvercommitClass","metadata":{"annotations":{},"name":"medium"},"spec":{"annotations":{"description":"Balanced overcommit (default)"},"cpuOvercommit":0.5,"excludedNamespaces":".*(^(kube-system|cert-manager|prometheus).*).*","isDefault":true,"labels":{"workload-type":"general"},"memoryOvercommit":0.8}}
+    creationTimestamp: "2026-02-11T09:35:47Z"
+    generation: 1
+    name: medium
+    ownerReferences:
+    - apiVersion: overcommit.inditex.dev/v1alphav1
+      blockOwnerDeletion: true
+      controller: true
+      kind: Overcommit
+      name: cluster
+      uid: e7ea4927-40c2-4677-a183-ad77461efd8b
+    resourceVersion: "4837017"
+    uid: d8339362-7d57-43d6-b56d-a9e52dff5602
+  spec:
+    annotations:
+      description: Balanced overcommit (default)
+    cpuOvercommit: 0.5
+    excludedNamespaces: .*(^(kube-system|cert-manager|prometheus).*).*
+    isDefault: true
+    labels:
+      workload-type: general
+    memoryOvercommit: 0.8
+  status:
+    conditions:
+    - lastTransitionTime: "2026-02-11T09:35:47Z"
+      message: All managed resources are ready
+      reason: AllResourcesReady
+      status: "True"
+      type: ResourcesReady
+    resources:
+    - name: medium-webhook-deployment
+      ready: true
+    - name: medium-webhook-service
+      ready: true
+    - name: medium-webhook-certificate
+      ready: true
+    - name: medium-overcommit-webhook
+      ready: true
+kind: List
+metadata:
+  resourceVersion: ""

@@ -1,0 +1,16 @@
+END-TO-END THROUGHPUT TEST
+===========================
+Same workload, same resources (2000m CPU, 4 workers, 30s benchmark)
+
+Scheduler         Node Chosen        Node Type   ops/sec     per_worker
+Custom (perf)     worker-002         Baremetal   19,129,015  4,782,253
+Default           worker-004         zVM         17,499,573  4,374,893
+
+Throughput improvement: +9.3% (custom vs default scheduler)
+Absolute gain: +1,629,442 ops/sec
+
+Why: Default scheduler is unaware of node type — placed on zVM.
+     Custom scheduler selected baremetal for performance-mode pod.
+
+Label used: scheduler.priority=performance, overcommit-class=high
+Benchmark: Python math (sqrt+log), 4 parallel workers, 30 seconds

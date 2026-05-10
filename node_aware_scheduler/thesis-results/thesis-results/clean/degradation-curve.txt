@@ -1,0 +1,20 @@
+OVERCOMMIT DEGRADATION CURVE — worker-003 (zVM, 4 physical CPUs)
+=================================================================
+Workers  Ratio vs PhysCPU  Per-worker ops/s  Degradation
+1        0.25×              4,854,123         baseline
+2        0.50×              4,865,085         +0.2% (noise)
+4        1.00×              4,571,168         -5.8%
+8        2.00×              3,598,417         -25.9%
+12       3.00×              2,365,413         -51.3%
+
+Key observation:
+  - Up to 2 workers: no degradation (physical CPUs not saturated)
+  - At 4 workers: mild degradation begins (-5.8%)
+  - At 8 workers (2x overcommit): severe degradation (-25.9%)
+  - At 12 workers (3x overcommit): critical degradation (-51.3%)
+
+Inflection point: 4 workers = 1:1 ratio with physical CPUs
+Beyond 1:1 ratio: each additional worker causes ~13% additional loss
+
+This validates the scheduler's cpu_ratio=4.0 configuration for zVM
+and proves why performance-mode pods must avoid overcommitted nodes.

@@ -1,0 +1,21 @@
+---
+# SCENARIO 1: Aggressive overcommit + Cost mode
+# Expected: multinode-m02 (82% util, 6.67x risk accepted)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scenario1-high-cost
+  labels:
+    inditex.com/overcommit-class: high
+    scheduler.priority: cost-efficiency
+    scenario: "scenario1"
+spec:
+  schedulerName: node-aware-scheduler
+  restartPolicy: Never
+  containers:
+  - name: workload
+    image: nginx:alpine
+    resources:
+      limits:
+        cpu: 2000m
+        memory: 1Gi

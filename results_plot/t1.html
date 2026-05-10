@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T1 Node Selection Test Results</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 p-4 md:p-8 font-sans">
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-6 border border-slate-200">
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold text-slate-800">T1 — Node Selection Test Results</h1>
+            <p class="text-slate-600 mt-2">Verification of node-aware scheduler logic: Performance vs. Cost-Efficiency routing.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+            <!-- Summary Stats -->
+            <div class="bg-blue-50 p-4 rounded-lg border border-blue-100 flex flex-col justify-center items-center text-center">
+                <span class="text-sm font-semibold text-blue-600 uppercase tracking-wider">Overall Accuracy</span>
+                <span class="text-5xl font-black text-blue-800">100%</span>
+                <span class="text-slate-500 mt-1">10/10 Pods Correctly Placed</span>
+            </div>
+            <div class="bg-emerald-50 p-4 rounded-lg border border-emerald-100 flex flex-col justify-center items-center text-center">
+                <span class="text-sm font-semibold text-emerald-600 uppercase tracking-wider">Cross-Contamination</span>
+                <span class="text-5xl font-black text-emerald-800">0</span>
+                <span class="text-slate-500 mt-1">Zero Misplaced Workloads</span>
+            </div>
+        </div>
+
+        <!-- Chart Container -->
+        <div class="relative h-80 w-full mb-8">
+            <canvas id="selectionChart"></canvas>
+        </div>
+
+        <!-- Detailed Breakdown Table -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-100">
+                        <th class="p-3 text-sm font-bold text-slate-700 rounded-tl-lg">Test Round</th>
+                        <th class="p-3 text-sm font-bold text-slate-700">Pod Label</th>
+                        <th class="p-3 text-sm font-bold text-slate-700">Target Infrastructure</th>
+                        <th class="p-3 text-sm font-bold text-slate-700 rounded-tr-lg text-center">Placement Accuracy</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm">
+                    <tr class="border-b border-slate-100">
+                        <td class="p-3 font-medium">Round 1</td>
+                        <td class="p-3"><code class="bg-slate-100 px-2 py-1 rounded">performance</code></td>
+                        <td class="p-3">IBM Z LPAR (Baremetal)</td>
+                        <td class="p-3 text-center">
+                            <span class="bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full font-bold">5/5</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="p-3 font-medium">Round 2</td>
+                        <td class="p-3"><code class="bg-slate-100 px-2 py-1 rounded">cost-efficiency</code></td>
+                        <td class="p-3">z/VM Guest (Shared)</td>
+                        <td class="p-3 text-center">
+                            <span class="bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full font-bold">5/5</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-8 text-xs text-slate-400 italic">
+            * Logic verification: Performance mode scores z/VM lower by factor of 4.0; Cost-efficiency mode inverts packing logic.
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('selectionChart').getContext('2d');
+        
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Round 1: Performance Pods', 'Round 2: Cost-Efficiency Pods'],
+                datasets: [
+                    {
+                        label: 'Placed on Baremetal (worker-001/002)',
+                        data: [5, 0],
+                        backgroundColor: '#1e40af', // Blue-800
+                        borderRadius: 6,
+                    },
+                    {
+                        label: 'Placed on z/VM (worker-003/004)',
+                        data: [0, 5],
+                        backgroundColor: '#059669', // Emerald-600
+                        borderRadius: 6,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 6,
+                        title: {
+                            display: true,
+                            text: 'Number of Pods'
+                        },
+                        ticks: {
+                            stepSize: 1
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            usePointStyle: true,
+                            padding: 20
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            title: (items) => items[0].label,
+                            label: (item) => ` ${item.raw} Pods`
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

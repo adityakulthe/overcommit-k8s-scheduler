@@ -1,0 +1,124 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: node-aware-scheduler
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: node-aware-scheduler-as-kube-scheduler
+subjects:
+- kind: ServiceAccount
+  name: node-aware-scheduler
+  namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:kube-scheduler
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: node-aware-scheduler-as-volume-scheduler
+subjects:
+- kind: ServiceAccount
+  name: node-aware-scheduler
+  namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:volume-scheduler
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: node-aware-scheduler-extension-apiserver
+  namespace: kube-system
+roleRef:
+  kind: Role
+  name: extension-apiserver-authentication-reader
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: node-aware-scheduler
+  namespace: kube-system
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: node-aware-scheduler-config
+  namespace: kube-system
+data:
+  scheduler-config.yaml: |
+    apiVersion: kubescheduler.config.k8s.io/v1
+    kind: KubeSchedulerConfiguration
+    leaderElection:
+      leaderElect: true
+      resourceName: node-aware-scheduler
+      resourceNamespace: kube-system
+    profiles:
+    - schedulerName: node-aware-scheduler
+      plugins:
+        score:
+          enabled:
+          - name: Overcommit
+            weight: 10
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: node-aware-scheduler
+  namespace: kube-system
+  labels:
+    component: node-aware-scheduler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      component: node-aware-scheduler
+  template:
+    metadata:
+      labels:
+        component: node-aware-scheduler
+    spec:
+      serviceAccountName: node-aware-scheduler
+      containers:
+      - name: scheduler
+        image: localhost/node-aware-scheduler:1.0.1-s390x
+        imagePullPolicy: IfNotPresent
+        command:
+        - /usr/local/bin/node-aware-scheduler
+        - --config=/etc/kubernetes/scheduler-config.yaml
+        - --v=3
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 10259
+            scheme: HTTPS
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 10259
+            scheme: HTTPS
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        volumeMounts:
+        - name: config
+          mountPath: /etc/kubernetes
+          readOnly: true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 200Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+      volumes:
+      - name: config
+        configMap:
+          name: node-aware-scheduler-config

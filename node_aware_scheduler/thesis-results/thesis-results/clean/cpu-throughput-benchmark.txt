@@ -1,0 +1,17 @@
+CPU THROUGHPUT BENCHMARK - Overcommit Degradation
+==================================================
+Method: Python math benchmark (sqrt + log), 30 seconds
+Conditions: Simultaneous execution, each node at designed overcommit ratio
+
+Node          Type        Workers  cpu_ratio  Total ops/s   Per-worker ops/s
+worker-001    baremetal   4        2.0        18,654,324    4,663,581
+worker-003    zVM         8        4.0        32,356,564    4,044,570
+
+Per-worker degradation: -13.3% on zVM under overcommit vs baremetal
+
+Interpretation:
+  At idle: zVM ≈ baremetal (0.5% difference)
+  Under overcommit load (cpu_ratio=4.0): zVM degrades 13.3% per worker
+  This justifies the scheduler's baremetal preference for performance-mode pods.
+
+Workload type: CPU-intensive (floating point math operations)

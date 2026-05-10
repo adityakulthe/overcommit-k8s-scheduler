@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T2 Pod Density Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 p-4 md:p-8 font-sans">
+    <div class="max-w-5xl mx-auto bg-white rounded-xl shadow-lg p-6 border border-slate-200">
+        <div class="mb-8 border-b pb-4">
+            <h1 class="text-2xl font-bold text-slate-800">T2 — Pod Density by Overcommit Class</h1>
+            <p class="text-slate-600 mt-2">Analysis of scheduling behavior as the <code>k8s-overcommit-operator</code> scales CPU requests.</p>
+        </div>
+
+        <!-- High Level Metrics -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 text-center">
+                <span class="text-xs font-bold text-slate-500 uppercase">Baseline (Default)</span>
+                <div class="text-2xl font-black text-slate-700">45% z/VM</div>
+                <p class="text-xs text-slate-400">Inefficient spreading</p>
+            </div>
+            <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100 text-center">
+                <span class="text-xs font-bold text-indigo-500 uppercase">Medium Class (0.5x)</span>
+                <div class="text-2xl font-black text-indigo-700">100% z/VM</div>
+                <p class="text-xs text-indigo-400">Optimal packing achieved</p>
+            </div>
+            <div class="bg-emerald-50 p-4 rounded-lg border border-emerald-100 text-center">
+                <span class="text-xs font-bold text-emerald-500 uppercase">Max Density Gain</span>
+                <div class="text-2xl font-black text-emerald-700">+122%</div>
+                <p class="text-xs text-emerald-400">vs Default Scheduler</p>
+            </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="relative h-[400px] w-full mb-10">
+            <canvas id="densityChart"></canvas>
+        </div>
+
+        <!-- Table Breakdown -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse border border-slate-200">
+                <thead>
+                    <tr class="bg-slate-800 text-white">
+                        <th class="p-3 text-xs font-bold uppercase tracking-wider">Test Scenario</th>
+                        <th class="p-3 text-xs font-bold uppercase tracking-wider">CPU Request</th>
+                        <th class="p-3 text-xs font-bold uppercase tracking-wider">Baremetal (BM)</th>
+                        <th class="p-3 text-xs font-bold uppercase tracking-wider">z/VM (Shared)</th>
+                        <th class="p-3 text-xs font-bold uppercase tracking-wider text-right">z/VM Efficiency</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm divide-y divide-slate-200">
+                    <tr>
+                        <td class="p-3 font-semibold">Default (No Operator)</td>
+                        <td class="p-3 text-slate-500">500m</td>
+                        <td class="p-3 text-red-600 font-bold">11 Pods</td>
+                        <td class="p-3">9 Pods</td>
+                        <td class="p-3 text-right font-bold">45%</td>
+                    </tr>
+                    <tr>
+                        <td class="p-3 font-semibold">Custom + Low (0.8x)</td>
+                        <td class="p-3 text-slate-500">400m</td>
+                        <td class="p-3">3 Pods</td>
+                        <td class="p-3 font-bold text-indigo-600">17 Pods</td>
+                        <td class="p-3 text-right font-bold">85%</td>
+                    </tr>
+                    <tr class="bg-indigo-50/30">
+                        <td class="p-3 font-semibold">Custom + Med (0.5x)</td>
+                        <td class="p-3 text-slate-500">250m</td>
+                        <td class="p-3">0 Pods</td>
+                        <td class="p-3 font-bold text-indigo-600">20 Pods</td>
+                        <td class="p-3 text-right font-bold text-indigo-700">100%</td>
+                    </tr>
+                    <tr>
+                        <td class="p-3 font-semibold">Custom + High (0.3x)</td>
+                        <td class="p-3 text-slate-500">150m</td>
+                        <td class="p-3">0 Pods</td>
+                        <td class="p-3 font-bold text-indigo-600">20 Pods</td>
+                        <td class="p-3 text-right font-bold text-indigo-700">100%</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-6 p-4 bg-amber-50 rounded border border-amber-200 text-sm text-amber-800">
+            <strong>Key Insight:</strong> The Default scheduler spreads workloads across all nodes to minimize local CPU usage. The Custom <code>cost-efficiency</code> scheduler successfully ignores Baremetal nodes in favor of high-density packing on z/VM as soon as the overcommit factor is applied.
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('densityChart').getContext('2d');
+        
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Default (None)', 'Low (0.8x)', 'Medium (0.5x)', 'High (0.3x)'],
+                datasets: [
+                    {
+                        label: 'Baremetal (BM)',
+                        data: [11, 3, 0, 0],
+                        backgroundColor: '#ef4444',
+                        stack: 'Stack 0',
+                    },
+                    {
+                        label: 'z/VM (Virtual)',
+                        data: [9, 17, 20, 20],
+                        backgroundColor: '#6366f1',
+                        stack: 'Stack 0',
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        stacked: true,
+                        title: {
+                            display: true,
+                            text: 'Total Pod Count (N=20)'
+                        }
+                    },
+                    x: {
+                        stacked: true,
+                        title: {
+                            display: true,
+                            text: 'Overcommit Class'
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        align: 'end'
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(0,0,0,0.8)',
+                        padding: 12
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

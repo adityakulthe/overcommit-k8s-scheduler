@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-low
+spec:
+  nodeName: multinode-m03
+  containers:
+  - name: stress
+    image: polinux/stress
+    command: ["stress", "--cpu", "1", "--vm", "1", "--vm-bytes", "800M", "--timeout", "3600s"]
+    resources:
+      requests:
+        cpu: "200m"
+        memory: "800Mi"
+      limits:
+        cpu: "500m"
+        memory: "1Gi"

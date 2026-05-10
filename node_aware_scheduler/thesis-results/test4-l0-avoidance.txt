@@ -1,0 +1,23 @@
+TEST 4: L0 Hypervisor Avoidance (threshold=1.0% for demonstration)
+====================================================================
+Current L0 CPU values at test time:
+  T42LP16 (worker-001 baremetal): 1.62%
+  T42LP17 (worker-002 baremetal): 16.01%
+  T42LP41 (worker-003 zvm):       5.60%
+  T42LP41 (worker-004 zvm):       5.60%
+
+Scoring results (performance pod):
+  worker-001 baremetal T42LP16: finalScore=80  (minimal L0 penalty: 0.62% excess)
+  worker-002 baremetal T42LP17: finalScore=76  (L0 penalty: 15.01% excess = -30pts)
+  worker-003 zvm       T42LP41: finalScore=22  (L0 penalty: 4.60% excess = -9.2pts + zVM)
+  worker-004 zvm       T42LP41: finalScore=20  (L0 penalty: 4.60% excess = -9.2pts + zVM)
+
+Decision: worker-001 selected (healthiest L0 host + baremetal bonus)
+
+Penalty formula: excess_cpu * 2.0
+  T42LP17: (16.01 - 1.0) * 2.0 = -30.02 pts
+  T42LP41: (5.60  - 1.0) * 2.0 =  -9.20 pts
+  T42LP16: (1.62  - 1.0) * 2.0 =  -1.24 pts
+
+Note: Production threshold is 80%. Lowered to 1.0% to demonstrate
+penalty mechanism with current idle cluster load values.

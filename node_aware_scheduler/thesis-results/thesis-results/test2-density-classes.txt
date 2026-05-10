@@ -1,0 +1,12 @@
+TEST 2: Pod Density by OvercommitClass (cost-efficiency mode, 10 pods each)
+============================================================================
+Scheduler              Baremetal   zVM    zVM%
+Default (baseline)     8           12     60%
+Custom low   (0.8)     0           10    100%
+Custom medium (0.5)    1            9     90%
+Custom high  (0.3)     6            4     40%  *zVM nodes already packed from prior rounds
+
+Node state during high class test:
+  worker-003 (zvm): already loaded from default+low+medium rounds
+  worker-004 (zvm): already loaded from default+low+medium rounds
+  → hot node avoidance correctly redirected pods to baremetal

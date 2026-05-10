@@ -1,0 +1,511 @@
+# Strategy: Create 22 pods that collectively use ~6 cores (50% of 12 cores)
+# Each pod requests: 270m CPU (~0.27 cores)
+# Total: 22 × 270m = 5940m ≈ 6 cores (50%)
+
+# We'll create 22 identical pods with nodeSelector to force baremetal placement
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-01
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-02
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-03
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-04
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-05
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-06
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-07
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-08
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-09
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-10
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-11
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-12
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-13
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-14
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-15
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-16
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-17
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-18
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-19
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-20
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-21
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: load-baremetal-22
+  labels:
+    app: baremetal-load
+    inditex.com/overcommit-class: low
+spec:
+  nodeSelector:
+    node.type: baremetal
+  containers:
+  - name: cpu-consumer
+    image: polinux/stress
+    resources:
+      limits:
+        cpu: "300m"
+        memory: "128Mi"
+      requests:
+        cpu: "270m"
+        memory: "100Mi"
+    command: ["stress"]
+    args: ["--cpu", "1", "--timeout", "3600s", "--vm", "1", "--vm-bytes", "64M"]

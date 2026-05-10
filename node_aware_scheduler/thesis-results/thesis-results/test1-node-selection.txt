@@ -1,0 +1,10 @@
+TEST 1: Node Selection Correctness
+===================================
+Performance pod  → worker-001 (baremetal) score=100
+Cost-efficiency  → worker-003 (zvm)       score=13
+
+Scoring breakdown:
+  worker-001 baremetal: finalScore=100 cpuUtil=0.8%  freeCPU=6.55
+  worker-002 baremetal: finalScore=100 cpuUtil=7.1%  freeCPU=7.08
+  worker-003 zvm:       finalScore=47  cpuUtil=1.6%  freeCPU=0.44
+  worker-004 zvm:       finalScore=61  cpuUtil=2.7%  freeCPU=0.89

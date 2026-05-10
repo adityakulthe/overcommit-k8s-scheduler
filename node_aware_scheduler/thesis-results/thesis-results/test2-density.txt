@@ -1,0 +1,6 @@
+=== DEFAULT SCHEDULER RESULTS ===
+      7 worker-004.t42dh8ka.lnxperf.boe
+      7 worker-001.t42dh8ka.lnxperf.boe
+      5 worker-003.t42dh8ka.lnxperf.boe
+      1 worker-002.t42dh8ka.lnxperf.boe
+Baremetal: 8 pods, zVM: 12 pods

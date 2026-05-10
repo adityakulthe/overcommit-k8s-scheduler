@@ -1,0 +1,21 @@
+---
+# SCENARIO 2: Aggressive overcommit + Performance mode
+# Expected: multinode (baremetal, avoids 6.67x risk on KVM)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scenario2-high-perf
+  labels:
+    inditex.com/overcommit-class: high
+    scheduler.priority: performance
+    scenario: "scenario2"
+spec:
+  schedulerName: node-aware-scheduler
+  restartPolicy: Never
+  containers:
+  - name: workload
+    image: nginx:alpine
+    resources:
+      limits:
+        cpu: 2000m
+        memory: 1Gi

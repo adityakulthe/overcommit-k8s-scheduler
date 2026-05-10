@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T8 - L0 Hypervisor Avoidance</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 p-4 md:p-8 font-sans text-slate-900">
+    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+        <!-- Header -->
+        <div class="bg-purple-800 p-8 text-white">
+            <h1 class="text-3xl font-bold">T8 — L0 Hypervisor Avoidance</h1>
+            <p class="text-purple-100 mt-2 font-medium">Detecting and Penalizing "Invisible" Hardware Throttling via Hyptop Exporter</p>
+        </div>
+
+        <div class="p-8">
+            <!-- Alert Mechanism Card -->
+            <div class="bg-amber-50 border-2 border-amber-200 rounded-xl p-6 mb-10 flex flex-col md:flex-row gap-6 items-center">
+                <div class="bg-amber-500 text-white p-4 rounded-full shadow-lg">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                </div>
+                <div>
+                    <h3 class="text-amber-800 font-bold text-lg">L0 Hypervisor Constraint Detected</h3>
+                    <p class="text-amber-700 text-sm">
+                        LPAR <span class="font-mono font-bold">t42lp41</span> is under load (>1%). The scheduler has triggered the <strong>L0ThrottlingPenalty</strong> across all child guests to prevent pod degradation.
+                    </p>
+                </div>
+                <div class="ml-auto text-right">
+                    <span class="text-xs font-bold text-amber-600 block uppercase">Test Threshold</span>
+                    <span class="text-2xl font-black text-amber-900">1.0%</span>
+                </div>
+            </div>
+
+            <!-- Scoring Comparison Chart -->
+            <div class="mb-12">
+                <h3 class="text-lg font-bold mb-6 text-slate-700">Final Scheduler Scores (N=20)</h3>
+                <div class="h-64">
+                    <canvas id="l0ScoreChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Detailed Log Breakdown -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Data Table -->
+                <div class="overflow-hidden border border-slate-200 rounded-xl shadow-sm">
+                    <table class="w-full text-left text-sm font-mono">
+                        <thead class="bg-slate-100 border-b">
+                            <tr>
+                                <th class="p-4 text-xs font-bold uppercase">Node</th>
+                                <th class="p-4 text-xs font-bold uppercase">L0 Host</th>
+                                <th class="p-4 text-xs font-bold uppercase">Penalty</th>
+                                <th class="p-4 text-xs font-bold uppercase">Result</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr class="bg-emerald-50">
+                                <td class="p-4 font-bold">worker-001</td>
+                                <td class="p-4">t42lp16</td>
+                                <td class="p-4 text-slate-400">0</td>
+                                <td class="p-4"><span class="bg-emerald-600 text-white px-2 py-0.5 rounded text-[10px] font-bold">CHOSEN</span></td>
+                            </tr>
+                            <tr>
+                                <td class="p-4">worker-002</td>
+                                <td class="p-4">t42lp17</td>
+                                <td class="p-4 text-slate-400">0</td>
+                                <td class="p-4 text-slate-400">Excluded</td>
+                            </tr>
+                            <tr class="bg-red-50">
+                                <td class="p-4 font-bold">worker-003</td>
+                                <td class="p-4">t42lp41</td>
+                                <td class="p-4 text-red-600 font-bold">-20</td>
+                                <td class="p-4 text-red-500 font-bold italic">Penalized</td>
+                            </tr>
+                            <tr class="bg-red-50">
+                                <td class="p-4 font-bold">worker-004</td>
+                                <td class="p-4">t42lp41</td>
+                                <td class="p-4 text-red-600 font-bold">-20</td>
+                                <td class="p-4 text-red-500 font-bold italic">Penalized</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Logic Box -->
+                <div class="bg-slate-900 text-slate-300 p-6 rounded-xl relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-4 opacity-10">
+                        <svg class="w-20 h-20" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 11-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                    </div>
+                    <h3 class="text-purple-400 font-bold mb-4 uppercase text-xs tracking-widest">Mechanism: NodeExporter.py</h3>
+                    <p class="text-xs leading-relaxed mb-4">
+                        The scheduler detects <span class="text-white font-mono">zvm.ibm.com/hostlpar=T42LP41</span> labels on the nodes. It queries Prometheus for <span class="text-white font-mono">hyptop_lpar_cpu_utilization</span>.
+                    </p>
+                    <div class="bg-slate-800 p-3 rounded font-mono text-[11px] mb-4">
+                        <span class="text-indigo-400">if</span> L0_CPU > threshold:<br>
+                        &nbsp;&nbsp;penalty = (L0_CPU - threshold) * 2.0<br>
+                        &nbsp;&nbsp;score -= penalty
+                    </div>
+                    <p class="text-xs italic">
+                        Because worker-003 and worker-004 share the same LPAR, the penalty is applied globally to the "Virtual Family," protecting the workload from shared-resource contention.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('l0ScoreChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['worker-001 (BM)', 'worker-002 (BM)', 'worker-003 (z/VM)', 'worker-004 (z/VM)'],
+                datasets: [
+                    {
+                        label: 'Base Score',
+                        data: [80, 76, 42, 41],
+                        backgroundColor: '#94a3b8',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'L0 Penalty',
+                        data: [0, 0, -20, -20],
+                        backgroundColor: '#ef4444',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { stacked: true },
+                    y: { 
+                        stacked: true,
+                        beginAtZero: true,
+                        max: 100,
+                        title: { display: true, text: 'Final Score (0-100)' }
+                    }
+                },
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => {
+                                const val = context.parsed.y;
+                                return val < 0 ? `Penalty: ${val}` : `Base Score: ${val}`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

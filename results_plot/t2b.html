@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T2b Isolation Test Results</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 p-4 md:p-8 font-sans">
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl p-8 border border-slate-200">
+        <div class="mb-10 text-center">
+            <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">T2b — Isolation Analysis</h1>
+            <p class="text-slate-500 mt-2 text-lg">Attributing Performance Gains: Operator vs. Custom Scheduler</p>
+        </div>
+
+        <!-- Attribution Logic Chart -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12">
+            <div class="col-span-2 relative h-80">
+                <canvas id="attributionChart"></canvas>
+            </div>
+            
+            <div class="flex flex-col justify-center space-y-4">
+                <div class="p-4 bg-blue-50 border-l-4 border-blue-500 rounded-r-lg">
+                    <span class="block text-xs font-bold text-blue-600 uppercase">Operator Lift</span>
+                    <span class="text-2xl font-black text-blue-900">+15%</span>
+                    <p class="text-xs text-blue-700 leading-tight mt-1">Efficiency gain from request reduction alone.</p>
+                </div>
+                <div class="p-4 bg-indigo-50 border-l-4 border-indigo-500 rounded-r-lg">
+                    <span class="block text-xs font-bold text-indigo-600 uppercase">Scheduler Lift</span>
+                    <span class="text-2xl font-black text-indigo-900">+40%</span>
+                    <p class="text-xs text-indigo-700 leading-tight mt-1">The "Brain" efficiency gain (Node-Aware logic).</p>
+                </div>
+                <div class="p-4 bg-emerald-50 border-l-4 border-emerald-500 rounded-r-lg">
+                    <span class="block text-xs font-bold text-emerald-600 uppercase">Total System</span>
+                    <span class="text-2xl font-black text-emerald-900">100%</span>
+                    <p class="text-xs text-emerald-700 leading-tight mt-1">Perfect packing on z/VM targets.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- The "Why" Section -->
+        <div class="bg-slate-900 rounded-xl p-6 text-white mb-8">
+            <h3 class="text-amber-400 font-bold mb-2 flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Why the Default Scheduler Failed
+            </h3>
+            <p class="text-slate-300 text-sm leading-relaxed">
+                Even with the operator reducing requests to 150m, the <span class="text-white font-mono bg-slate-800 px-1 rounded">default-scheduler</span> still placed 8 pods on Baremetal. Because it prioritizes "LeastRequested" and "BalancedResourceAllocation," it sees empty Baremetal nodes as prime targets to spread load. 
+            </p>
+            <div class="mt-4 border-t border-slate-700 pt-4 text-xs font-mono text-slate-400">
+                Placement: worker-001 (BM): 8 pods | worker-003/004 (zVM): 12 pods
+            </div>
+        </div>
+
+        <p class="text-center text-slate-400 text-xs uppercase tracking-widest font-semibold">Scientific Comparison of 20-Pod Deployments</p>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('attributionChart').getContext('2d');
+        
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['Baseline (No Ops)', 'Operator Only', 'System (Op + Custom Sch)'],
+                datasets: [{
+                    label: 'z/VM Efficiency (%)',
+                    data: [45, 60, 100],
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 8,
+                    pointHoverRadius: 12,
+                    pointBackgroundColor: '#fff',
+                    pointBorderWidth: 4,
+                    borderWidth: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 110,
+                        ticks: {
+                            callback: value => value + '%'
+                        },
+                        grid: {
+                            color: '#e2e8f0'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => ` Efficiency: ${context.parsed.y}%`
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

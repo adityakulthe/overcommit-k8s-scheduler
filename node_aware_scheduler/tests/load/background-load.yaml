@@ -1,0 +1,104 @@
+---
+# Load on Baremetal (target: 50% CPU, 22 pods)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: baremetal-load
+spec:
+  replicas: 15
+  selector:
+    matchLabels:
+      app: baremetal-load
+  template:
+    metadata:
+      labels:
+        app: baremetal-load
+    spec:
+      nodeSelector:
+        node.type: baremetal
+      containers:
+      - name: stress
+        image: polinux/stress
+        resources:
+          requests:
+            cpu: 80m
+            memory: 64Mi
+          limits:
+            cpu: 150m
+            memory: 128Mi
+        command: ["stress"]
+        args: ["--cpu", "1", "--timeout", "7200s"]
+---
+# Heavy load on KVM-1 (target: 66% CPU, 35 pods)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kvm1-heavy-load
+spec:
+  replicas: 18
+  selector:
+    matchLabels:
+      app: kvm1-load
+  template:
+    metadata:
+      labels:
+        app: kvm1-load
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - multinode-m02
+      containers:
+      - name: stress
+        image: polinux/stress
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            cpu: 180m
+            memory: 128Mi
+        command: ["stress"]
+        args: ["--cpu", "1", "--timeout", "7200s"]
+---
+# Light load on KVM-2 (target: 25% CPU, 18 pods)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kvm2-light-load
+spec:
+  replicas: 10
+  selector:
+    matchLabels:
+      app: kvm2-load
+  template:
+    metadata:
+      labels:
+        app: kvm2-load
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - multinode-m03
+      containers:
+      - name: stress
+        image: polinux/stress
+        resources:
+          requests:
+            cpu: 60m
+            memory: 64Mi
+          limits:
+            cpu: 100m
+            memory: 128Mi
+        command: ["stress"]
+        args: ["--cpu", "1", "--timeout", "7200s"]

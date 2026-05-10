@@ -1,0 +1,15 @@
+CLEAN COST MATRIX (each round isolated, fresh cluster, 20 pods x 500m CPU)
+============================================================================
+Scenario                       BM  zVM  zVM%  PhysCPU   Saved  Save%
+Default Scheduler              11    9   45%    3.875   0.000   0.0%
+Custom low   (ratio=0.8)        3   17   85%    2.875   1.000  25.8%
+Custom medium (ratio=0.5)       0   20  100%    2.500   1.375  35.5%
+Custom high  (ratio=0.3)        0   20  100%    2.500   1.375  35.5%
+
+Max saving: 35.5% physical CPU reduction
+At scale (1000 pods): saves ~69 physical CPUs
+
+Assumptions:
+  Baremetal cpu_ratio=2.0 → 0.250 phys CPU per pod
+  zVM      cpu_ratio=4.0 → 0.125 phys CPU per pod
+  zVM pods cost 2x less physical CPU than baremetal

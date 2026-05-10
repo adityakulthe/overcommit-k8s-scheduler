@@ -1,0 +1,16 @@
+TEST 6: Cost Matrix - Default vs Custom Scheduler (20 pods, 500m CPU each)
+===========================================================================
+Scenario                           BM  zVM  zVM%  PhysCPU   Saved  Save%
+Default Scheduler                  12    8   40%    4.000   0.000   0.0%
+Custom - cost/medium (fresh)       10   10   50%    3.750   0.250   6.2%
+Custom - cost/low   (T2)            0   10  100%    1.250   2.750  68.8%
+Custom - cost/medium (T2)           1    9   90%    1.375   2.625  65.6%
+Custom - cost/high  (T2)            6    4   40%    2.000   2.000  50.0%
+
+Best case savings: 68.8% physical CPU reduction
+At scale (1000 pods): saves ~138 physical CPUs
+
+Assumptions:
+  Baremetal cpu_ratio=2.0 → cost per pod = 0.250 phys CPUs
+  zVM      cpu_ratio=4.0 → cost per pod = 0.125 phys CPUs
+  zVM pods cost 2x LESS physical CPU than baremetal
